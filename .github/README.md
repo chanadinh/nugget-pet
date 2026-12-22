@@ -5,7 +5,8 @@
 **A pocket pet that sings along to internet radio.**
 
 [![Host tests](https://github.com/chanadinh/nugget-pet/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/chanadinh/nugget-pet/actions/workflows/tests.yml)
-[![Release](https://img.shields.io/github/v/release/chanadinh/nugget-pet?color=ff8fc0)](https://github.com/chanadinh/nugget-pet/releases/latest)
+[![Firmware](https://github.com/chanadinh/nugget-pet/actions/workflows/firmware.yml/badge.svg?branch=main)](https://github.com/chanadinh/nugget-pet/actions/workflows/firmware.yml)
+[![Release](https://img.shields.io/github/v/release/chanadinh/nugget-pet?include_prereleases&color=ff8fc0)](https://github.com/chanadinh/nugget-pet/releases)
 [![Languages: C and MicroPython](https://img.shields.io/badge/language-C%20%7C%20MicroPython-6b8fe0)](../apps/nuggetpet/docs/HOW-IT-WORKS.md)
 [![Chips: 2 x RP2040 and ESP32-C6](https://img.shields.io/badge/chips-2%C3%97%20RP2040%20%2B%20ESP32--C6-c51a4a?logo=raspberrypi&logoColor=white)](../apps/nuggetpet/docs/HARDWARE.md)
 [![Board: FREE-WILi OG](https://img.shields.io/badge/board-FREE--WILi%20OG-f0a500)](https://freewili.com)
@@ -56,6 +57,12 @@ The chips, buses and pins are in the [hardware design](../apps/nuggetpet/docs/HA
 - The two RP2040s share one 12.5 Mbaud serial link. One decodes the music and the other draws, sings and plays the sound at the same time.
 - The ESP32-C6 module runs MicroPython: it's the access point, web server and radio tuner in one 21 KB file.
 - Every picture is drawn by a Python script, [`gen_art.py`](../apps/nuggetpet/gen_art.py). No image files.
+
+## Install it without building
+
+[Releases](https://github.com/chanadinh/nugget-pet/releases) has a zip with the firmware and an `INSTALL.md`. **It's untested:** those exact files haven't run on a real board yet, so back yours up first, and tell us how it went.
+
+GitHub builds the firmware and runs the tests on every change. A version tag puts the files on a pre-release.
 
 ## Build it
 

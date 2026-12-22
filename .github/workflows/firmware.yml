@@ -1,0 +1,74 @@
+name: Firmware
+# Builds the board's firmware on every change. A tag like v0.1.1 also puts the
+# files on a release, marked as a pre-release: only a person who has run it on
+# a real board should change that.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SDK_COMMIT: 98a542c1a62fb549ffb5d66a3e5892b06276b670   # Pico SDK 2.3.0
+      ARM_SHA256: 597893282ac8c6ab1a4073977f2362990184599643b4c5ee34870a8215783a16
+      ARM_URL: https://developer.arm.com/-/media/Files/downloads/gnu/15.2.rel1/binrel/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi.tar.xz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: |
+            ~/.pico-sdk/sdk
+            ~/.pico-sdk/toolchain
+          key: tools-${{ env.SDK_COMMIT }}-${{ env.ARM_SHA256 }}
+      - name: Get the Pico SDK and the Arm compiler
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sdk=~/.pico-sdk/sdk/2.3.0
+          git clone -q --depth 1 --branch 2.3.0 https://github.com/raspberrypi/pico-sdk "$sdk"
+          test "$(git -C "$sdk" rev-parse HEAD)" = "$SDK_COMMIT"
+          git -C "$sdk" submodule update -q --init --depth 1 lib/tinyusb
+          curl -fsSL --retry 3 -o /tmp/arm.tar.xz "$ARM_URL"
+          echo "$ARM_SHA256  /tmp/arm.tar.xz" | sha256sum -c
+          mkdir -p ~/.pico-sdk/toolchain/15_2_Rel1
+          tar -xJf /tmp/arm.tar.xz -C ~/.pico-sdk/toolchain/15_2_Rel1 --strip-components 1
+      - name: Get ninja
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+          mkdir -p ~/.pico-sdk/ninja/v1.13.2
+          ln -sf "$(command -v ninja)" ~/.pico-sdk/ninja/v1.13.2/ninja
+      - run: python tools/fw.py build nuggetpet
+      - run: cmake --build build --target bl_display
+      - run: python apps/nuggetpet/pack_release.py dist "${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: dist/
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "Nugget pet $TAG" --notes-file apps/nuggetpet/release/NOTES.md
