@@ -19,6 +19,12 @@ It started as a handmade gift. This is the shareable version: draw your own char
 - **Alarm clock, voice recorder, talk-back game**, date and time, and outdoor temperature from an AcuRite wireless thermometer.
 - **Two characters, two languages** (English and Vietnamese). The phone page is in Vietnamese only for now, and a translation would be very welcome.
 
+## Architecture
+
+![How the phone, station, Wi-Fi module and two processors fit together](../apps/nuggetpet/pictures/architecture.svg)
+
+The chips, buses and pins are in the [hardware design](../apps/nuggetpet/docs/HARDWARE.md#hardware-design).
+
 ## The fun technical bits
 
 - MP3 decoding on a Cortex-M0+: 128 kbps stereo takes about 55% of one RP2040 at 200 MHz, with a hand-written multiply because the M0+ has no 32×32→64 instruction.

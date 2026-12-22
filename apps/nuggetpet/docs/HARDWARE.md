@@ -44,18 +44,11 @@ On the ESP32-C6 module: UART TX 16 and RX 17.
 
 The full, machine-checked list is in [docs/hardware/pinmap.md](../../../docs/hardware/pinmap.md).
 
-## How it's connected
+## Hardware design
 
-```mermaid
-flowchart LR
-  Phone -- "its own Wi-Fi network" --> C6
-  Internet["Radio station"] -- "your Wi-Fi" --> C6
-  C6["ESP32-C6 module<br/>MicroPython"] -- "UART 115200,<br/>460800 for music" --> Main
-  Sensor["Garden thermometer"] -- "433.92 MHz" --> Main
-  Main["Main RP2040<br/>MP3 decoder"] <-- "UART 12.5 Mbaud" --> Display
-  Display["Display RP2040<br/>the pet"] --> Screen & Speaker & Lights
-  Buttons & Microphone & Motion --> Display
-```
+![Chips, buses and pins](../pictures/hardware.svg)
+
+This is the FREE-WILi OG and its Wi-Fi module as this app uses them. We didn't design a circuit board or a case.
 
 ## Other Orca modules
 

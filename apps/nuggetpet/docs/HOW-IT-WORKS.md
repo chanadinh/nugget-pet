@@ -1,5 +1,7 @@
 # How it works
 
+![Architecture](../pictures/architecture.svg)
+
 ## Who does what
 
 | Processor | Program | Main files |
