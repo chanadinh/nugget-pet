@@ -1,14 +1,27 @@
+<div align="center">
+
 # Nugget pet 🟡🩷
 
-**A pocket pet that sings along to internet radio.** Custom firmware for the [FREE-WILi OG](https://freewili.com), a five-button gadget with two RP2040 chips and a Wi-Fi module.
+**A pocket pet that sings along to internet radio.**
 
-![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
+[![Host tests](https://github.com/chanadinh/nugget-pet/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/chanadinh/nugget-pet/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/chanadinh/nugget-pet?color=ff8fc0)](https://github.com/chanadinh/nugget-pet/releases/latest)
+[![Languages: C and MicroPython](https://img.shields.io/badge/language-C%20%7C%20MicroPython-6b8fe0)](../apps/nuggetpet/docs/HOW-IT-WORKS.md)
+[![Chips: 2 x RP2040 and ESP32-C6](https://img.shields.io/badge/chips-2%C3%97%20RP2040%20%2B%20ESP32--C6-c51a4a?logo=raspberrypi&logoColor=white)](../apps/nuggetpet/docs/HARDWARE.md)
+[![Board: FREE-WILi OG](https://img.shields.io/badge/board-FREE--WILi%20OG-f0a500)](https://freewili.com)
+[![Stage: it sings](https://img.shields.io/badge/stage-it%20sings%20%F0%9F%8E%B6-46a0dc)](https://github.com/chanadinh/nugget-pet/releases/latest)
+
+**[Hardware](../apps/nuggetpet/docs/HARDWARE.md)** · **[Using it](../apps/nuggetpet/docs/GUIDE.md)** · **[How it works](../apps/nuggetpet/docs/HOW-IT-WORKS.md)** · **[Build it](#build-it)**
+
+<img src="../apps/nuggetpet/pictures/singing.jpg" width="420" alt="The gold nugget singing on the real board">
+
+</div>
+
+Custom firmware for the [FREE-WILi OG](https://freewili.com), a five-button gadget with two RP2040 chips and a Wi-Fi module.
 
 It started as a handmade gift. This is the shareable version: draw your own character, record your own voice, write your own notes, and give it to someone.
 
-**[Hardware](../apps/nuggetpet/docs/HARDWARE.md)** · **[Using it](../apps/nuggetpet/docs/GUIDE.md)** · **[How it works](../apps/nuggetpet/docs/HOW-IT-WORKS.md)**
-
-![The gold nugget singing on the real board](../apps/nuggetpet/pictures/singing.jpg)
+![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
 
 ## What it does
 
