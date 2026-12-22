@@ -20,6 +20,9 @@ function(fwog_add_test name)
     add_executable(${name} ${name}.c ${CMAKE_CURRENT_SOURCE_DIR}/test_util.c ${ARGN})
     target_include_directories(${name} PRIVATE ${BSP} ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_definitions(${name} PRIVATE HOST_TEST=1)
+    if(UNIX)
+        target_link_libraries(${name} m)      # Linux keeps sinf and friends in their own library
+    endif()
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 

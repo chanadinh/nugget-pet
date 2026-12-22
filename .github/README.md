@@ -11,7 +11,7 @@
 [![Board: FREE-WILi OG](https://img.shields.io/badge/board-FREE--WILi%20OG-f0a500)](https://freewili.com)
 [![Stage: it sings](https://img.shields.io/badge/stage-it%20sings%20%F0%9F%8E%B6-46a0dc)](https://github.com/chanadinh/nugget-pet/releases/latest)
 
-**[Hardware](../apps/nuggetpet/docs/HARDWARE.md)** · **[Using it](../apps/nuggetpet/docs/GUIDE.md)** · **[How it works](../apps/nuggetpet/docs/HOW-IT-WORKS.md)** · **[Build it](#build-it)**
+**[The story](../apps/nuggetpet/docs/STORY.md)** · **[Firmware](../apps/nuggetpet/docs/FIRMWARE.md)** · **[Hardware](../apps/nuggetpet/docs/HARDWARE.md)** · **[Using it](../apps/nuggetpet/docs/GUIDE.md)** · **[How it works](../apps/nuggetpet/docs/HOW-IT-WORKS.md)** · **[Build it](#build-it)**
 
 <img src="../apps/nuggetpet/pictures/singing.jpg" width="420" alt="The gold nugget singing on the real board">
 
@@ -31,6 +31,18 @@ It started as a handmade gift. This is the shareable version: draw your own char
 - **Game Boy.** Load a game you own, and use the phone as the controller.
 - **Alarm clock, voice recorder, talk-back game**, date and time, and outdoor temperature from an AcuRite wireless thermometer.
 - **Two characters, two languages** (English and Vietnamese). The phone page is in Vietnamese only for now, and a translation would be very welcome.
+
+## The firmware
+
+This replaces everything the board came with. There are three programs, one per processor:
+
+| Chip | Runs | Does |
+|---|---|---|
+| Display RP2040 | our C firmware | the pet, screens, sound, games, alarm, recorder |
+| Main RP2040 | our C firmware, with the display program inside | MP3 decoding, thermometer, messages, updating the display chip |
+| ESP32-C6 | our MicroPython program | Wi-Fi, the phone page, radio stations |
+
+Start-up, memory layout, updating, backups and recovery are in [The firmware](../apps/nuggetpet/docs/FIRMWARE.md). How it all came together, wrong turns included, is in [The story](../apps/nuggetpet/docs/STORY.md).
 
 ## Architecture
 
