@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nugget</title><style>
+body{margin:0;min-height:100vh;background:#3e183c;color:#fff;font:18px/1.45 ui-rounded,system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1.6rem 1.2rem 3rem}
+h1{color:#ff82b4;font-size:2rem;margin:0}h2{font-size:1.2rem;margin:2.2rem 0 .6rem}p{margin:.2rem 0 1rem;color:#ffd3e4}
+.m{display:grid;grid-template-columns:4rem 1fr 2.6rem;gap:.45rem .8rem;align-items:center}
+.m i{display:block;height:.7rem;border-radius:1rem;background:#6b3a62;overflow:hidden}.m b{display:block;height:100%;width:0;background:#ff82b4}.m u{text-decoration:none;text-align:right}
+textarea{box-sizing:border-box;width:100%;height:8rem;padding:.9rem;border:2px solid #ff82b4;border-radius:1rem;background:#781042;color:#fff;font:inherit;font-size:1.2rem;resize:none}
+textarea::placeholder{color:#ffc3dc}#n{text-align:right;color:#ffc3dc;font-size:.9rem}
+button{width:100%;margin-top:.7rem;padding:.95rem;border:0;border-radius:1rem;background:#ff82b4;color:#32140a;font:inherit;font-weight:700}
+button:disabled{opacity:.45}.r{display:flex;align-items:center;gap:1rem}
+input[type=time]{font:inherit;font-size:1.5rem;padding:.5rem .8rem;border:2px solid #ff82b4;border-radius:.8rem;background:#781042;color:#fff;color-scheme:dark}
+select,input[type=password]{box-sizing:border-box;width:100%;margin-top:.7rem;padding:.8rem;border:2px solid #ff82b4;border-radius:.8rem;background:#781042;color:#fff;font:inherit}input[type=password]::placeholder{color:#ffc3dc}#nw{display:none}
+input[type=checkbox]{width:1.6rem;height:1.6rem;accent-color:#ff82b4}label{display:flex;align-items:center;gap:.5rem}
+.s{min-height:1.5rem;margin:.6rem 0 0;color:#fff}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}.g button{margin:0}.k{display:flex;justify-content:space-between;margin-top:.8rem}
+.k button{width:3.2rem;height:3.2rem;margin:0;padding:0;border-radius:50%;border:3px solid #fff6}
+#ring{display:none;margin:1rem 0;padding:1rem;border-radius:1rem;background:#ff82b4;color:#32140a}#ring b{font-size:1.3rem}#ring button{background:#32140a;color:#fff}
+#pad{display:none;position:fixed;inset:0;background:#3e183c;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pad *{touch-action:none}#pad>div{position:absolute}
+#d{left:max(1.2rem,env(safe-area-inset-left));bottom:20%;width:10rem;height:10rem}
+#d i{position:absolute;background:#781042;border:2px solid #ff82b4;box-sizing:border-box;width:34%;height:34%;border-radius:.7rem;font-style:normal;display:grid;place-items:center;color:#ffc3dc}
+#d i:nth-child(1){left:33%;top:0}#d i:nth-child(2){left:33%;bottom:0}#d i:nth-child(3){left:0;top:33%}#d i:nth-child(4){right:0;top:33%}
+.o{display:grid;place-items:center;border-radius:50%;width:4.4rem;height:4.4rem;background:#ff82b4;color:#32140a;font-weight:700;font-size:1.6rem}
+#A{right:max(1rem,env(safe-area-inset-right));bottom:calc(20% + 5.6rem)}#B{right:calc(max(1rem,env(safe-area-inset-right)) + 3.2rem);bottom:calc(20% + .6rem)}
+.t{display:grid;place-items:center;width:6rem;height:2.6rem;border-radius:2rem;background:#6b3a62;bottom:6%}#E{right:calc(50% + .6rem)}#T{left:calc(50% + .6rem)}
+#d i.y,.o.y,.t.y{background:#fff;color:#32140a}#q{position:absolute;top:max(1rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:auto;margin:0;padding:.7rem 1.6rem;background:#6b3a62;color:#fff}
+#l{position:absolute;top:5.4rem;width:100%;margin:0;text-align:center}
+.c{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}.c button{margin:0;padding:.95rem 0}.c button:last-child{grid-column:1/-1}.c [aria-pressed=true]{box-shadow:0 0 0 3px #3e183c,0 0 0 6px #fff}
+</style></head><body><main>
+<h1>Nugget ♥</h1><p id="h" role="status">Đang kết nối…</p>
+<div class="m"><span>No</span><i><b id="full"></b></i><u id="full_"></u><span>Vui</span><i><b id="fun"></b></i><u id="fun_"></u><span>Khỏe</span><i><b id="rest"></b></i><u id="rest_"></u></div>
+<div id="ring" role="alert"><b>Báo thức đang reo!</b><button id="z">Ngủ thêm 5 phút</button><button id="x">Tắt báo thức</button></div>
+<h2>Chăm sóc</h2>
+<div class="g"><button data-c="p1">Cho ăn</button><button data-c="p2">Ôm</button><button data-c="p3">Chơi</button><button data-c="p0" id="sl">Đi ngủ</button></div>
+<div id="gm"><h2>Game Boy</h2><button data-c="g1">Mở game và tay cầm</button></div>
+<h2>Đài phát thanh</h2><p id="rd" role="status"></p><select id="st" aria-label="Đài" disabled></select><button id="rb" disabled>Nghe đài</button><button id="wf" style="background:#6b3a62;color:#fff" disabled>Chọn Wi-Fi có internet</button>
+<div id="nw"><select id="ws" aria-label="Wi-Fi"></select><input id="wp" type="password" maxlength="63" autocomplete="off" aria-label="Mật khẩu Wi-Fi" placeholder="Mật khẩu của Wi-Fi đó"><button id="wo">Lưu Wi-Fi</button></div><p class="s" id="wm" role="status"></p>
+<h2>Màu đèn</h2>
+<div class="c"><button data-c="l1" style="background:#46c85a">Xanh</button><button data-c="l2" style="background:#ffd23c">Vàng</button><button data-c="l3" style="background:#f04646">Đỏ</button><button data-c="l4" style="background:#6b3a62;color:#fff">Tắt</button><button data-c="l0">Theo tâm trạng</button></div>
+<h2>Các nút trên máy</h2>
+<div class="k"><button data-c="k0" aria-label="Nút xám" style="background:#aaa"></button><button data-c="k1" aria-label="Nút vàng" style="background:#ffd23c"></button><button data-c="k2" aria-label="Nút xanh lá" style="background:#46c85a"></button><button data-c="k3" aria-label="Nút xanh dương" style="background:#4b8cff"></button><button data-c="k4" aria-label="Nút đỏ" style="background:#f04646"></button></div>
+<h2>Lời nhắn lên màn hình</h2>
+<textarea id="t" aria-label="Lời nhắn" placeholder="Viết gì đó…"></textarea><div id="n"></div>
+<button id="b" disabled>Gửi</button><p class="s" id="s" role="status"></p>
+<h2>Báo thức</h2>
+<div class="r"><input id="c" type="time" aria-label="Giờ báo thức" value="07:00"><label><input id="o" type="checkbox"> Bật</label></div>
+<button id="a" disabled>Lưu báo thức</button><p class="s" id="w" role="status"></p>
+</main>
+<div id="pad"><button id="q">Thoát game</button><p id="l"></p>
+<div id="d"><i>▲</i><i>▼</i><i>◀</i><i>▶</i></div><div id="B" class="o">B</div><div id="A" class="o">A</div><div id="E" class="t">Select</div><div id="T" class="t">Start</div></div>
+<script>
+const $=i=>document.getElementById(i),t=$('t'),b=$('b'),enc=new TextEncoder(),MAX=160,BYTES=360;
+let on=false,busy=false,edited=false;
+// Only what the screen can draw (see gen_font.py)
+const V='aăâeêioôơuưy',ok=new Set('“”‘’…–—•♥Đđ \n');
+for(let c=33;c<127;c++)ok.add(String.fromCharCode(c));
+for(const v of V)for(const m of['','\u0300','\u0301','\u0303','\u0309','\u0323']){const c=(v+m).normalize('NFC');ok.add(c);ok.add(c.toUpperCase())}
+const clean=x=>[...x.normalize('NFC').replace(/[❤♡💕💖💗💘💙💚💛💜🧡🩷💞💓💝😍🥰😘]/gu,'♥').replace(/\u00a0/g,' ')].filter(c=>ok.has(c)).join('').replace(/\n{3,}/g,'\n\n').trim();
+function count(){const m=clean(t.value),n=[...m].length,long=n>MAX||enc.encode(m).length>BYTES;
+ $('n').textContent=n+' / '+MAX+(long?' – dài quá':'');b.disabled=!on||busy||!n||long;$('a').disabled=!on||busy}
+async function ask(path,body){const c=new AbortController(),k=setTimeout(()=>c.abort(),7000);
+ try{const r=await fetch(path,{method:body===undefined?'GET':'POST',body,signal:c.signal});return await r.json()}finally{clearTimeout(k)}}
+let ws,last=null,again=0,seen=0;
+function show(s){last=s;on=s.ok;const play=on&&s.screen==10,ring=on&&s.screen==9;
+ for(const e of document.querySelectorAll('[data-c]'))e.disabled=!on||(e.dataset.c[0]=='p'&&[4,6,9,10].includes(s.screen))||(e.dataset.c=='g1'&&[4,6,9].includes(s.screen));
+ for(const e of document.querySelectorAll('.c button'))e.setAttribute('aria-pressed',on&&e.dataset.c=='l'+s.light);
+ $('ring').style.display=ring?'block':'none';$('pad').style.display=play?'block':'none';document.body.style.overflow=play?'hidden':'';if(!play)held.clear(),paint();
+ if(!on)$('h').textContent='Đang chờ máy trả lời…';
+ else{for(const k of['full','fun','rest']){$(k).style.width=s[k]+'%';$(k+'_').textContent=s[k]}
+  const zz=s.flags&1;$('sl').textContent=zz?'Đánh thức':'Đi ngủ';$('gm').style.display=s.flags&2?'':'none';
+  $('h').textContent=zz?'Đang ngủ.':s.full<25?'Đang đói bụng.':s.fun<25?'Đang buồn, chơi với mình đi.':'Đang vui.';
+  if(s.flags&4)$('h').textContent+=' Báo thức sẽ reo lại.';
+  if(s.unread)$('h').textContent+=' Còn '+s.unread+' lời nhắn chưa đọc.';
+  if(!edited){$('c').value=String(s.hour).padStart(2,'0')+':'+String(s.minute).padStart(2,'0');$('o').checked=!!s.on}}
+ const R=s.radio||0,off=[4,5,9,10].includes(s.screen);$('rb').textContent=R>0?'Tắt đài':'Nghe đài';$('rb').disabled=!on||(R<=0&&(!s.home||off));$('wf').disabled=!on||R>0||busy;$('st').disabled=!on;if(document.activeElement!=$('st'))$('st').value=s.station;
+ if(on&&!$('st').options.length&&!$('st').b){$('st').b=1;ask('/api/stations').then(l=>{$('st').replaceChildren(...l.map((n,i)=>new Option(n,i)));$('st').value=last.station}).catch(()=>{}).finally(()=>$('st').b=0)}
+ $('rd').textContent=R==1?'Đang vào Wi-Fi '+s.home+'…':R==2?'Đang gọi đài…':R==3?'♫ '+(s.song||'Đang phát'):R==-1?'Không vào được Wi-Fi '+s.home+'. Kiểm tra lại mật khẩu nhé.':R==-2?'Đài không trả lời. Thử lại sau nhé.':s.home?'Sẽ dùng Wi-Fi '+s.home+'.':'Chọn Wi-Fi có internet trước nhé.';
+ count()}
+const tell=x=>{if(ws&&ws.readyState==1){ws.send(x);return true}};
+function lost(){on=false;show({...(last||{screen:0,flags:0}),ok:false});$('h').textContent='Mất kết nối. Lại gần máy và kiểm tra Wi-Fi nhé.'}
+function join(){clearTimeout(again);if(document.hidden||(ws&&ws.readyState<2))return;
+ const w=ws=new WebSocket('ws://'+location.host+'/ws');seen=Date.now();
+ w.onmessage=e=>{seen=Date.now();show(JSON.parse(e.data))};
+ w.onclose=()=>{if(w!=ws)return;lost();again=setTimeout(join,1500)}}
+setInterval(()=>{if(document.hidden)return;if(ws&&ws.readyState<2&&Date.now()-seen>9000&&!busy){const w=ws;ws=null;w.onclose=null;w.close();lost();join()}else tell('i')},2500);
+for(const e of document.querySelectorAll('[data-c]'))e.onclick=()=>tell(e.dataset.c);
+$('z').onclick=()=>tell('r1');$('x').onclick=()=>tell('r0');$('q').onclick=()=>tell('g0');
+// Game buttons: every finger on the screen counts, and it may slide.
+const held=new Map(),BIT={A:1,B:2,E:4,T:8};let sent=0,mask=0;
+function where(x,y){for(const k in BIT){const r=$(k).getBoundingClientRect(),m=10;if(x>r.left-m&&x<r.right+m&&y>r.top-m&&y<r.bottom+m)return BIT[k]}
+ const r=$('d').getBoundingClientRect(),dx=x-(r.left+r.width/2),dy=y-(r.top+r.height/2),far=Math.hypot(dx,dy);
+ if(far>r.width*.85||far<r.width*.1)return 0;return Math.abs(dx)>Math.abs(dy)?(dx>0?16:32):(dy<0?64:128)}
+function paint(){let m=0;for(const v of held.values())m|=v;if(m!=mask){mask=m;tell('h'+m);sent=2}
+ for(const k in BIT)$(k).classList.toggle('y',!!(m&BIT[k]));[64,128,32,16].forEach((v,i)=>$('d').children[i].classList.toggle('y',!!(m&v)))}
+setInterval(()=>{if(mask||sent>0){sent=mask?2:sent-1;tell('h'+mask)}},100);
+const pad=$('pad'),down=e=>{if(e.target==$('q'))return;e.preventDefault();held.set(e.pointerId,where(e.clientX,e.clientY));paint()};
+pad.onpointerdown=e=>{if(e.target.releasePointerCapture&&e.target!=$('q'))try{e.target.releasePointerCapture(e.pointerId)}catch(x){}down(e)};
+pad.onpointermove=e=>{if(held.has(e.pointerId))down(e)};
+for(const k of['pointerup','pointercancel'])addEventListener(k,e=>{held.delete(e.pointerId);paint()});
+pad.ontouchstart=e=>{if(e.target!=$('q'))e.preventDefault()};pad.oncontextmenu=e=>e.preventDefault();
+b.onclick=async()=>{const m=clean(t.value);busy=true;count();$('s').textContent='Đang gửi…';let r='T';
+ try{r=(await ask('/api/note',m)).r}catch(e){}busy=false;
+ if(r=='K'){t.value='';$('s').textContent='Đã gửi ♥'}else $('s').textContent=r=='F'?'Còn nhiều lời nhắn chưa đọc quá. Đọc bớt rồi gửi tiếp nhé.':'Chưa gửi được. Bấm gửi lại nhé.';count()};
+$('c').oninput=$('o').onchange=()=>{edited=true};
+$('a').onclick=async()=>{const v=$('c').value.split(':');if(v.length<2){$('w').textContent='Chọn giờ trước nhé.';return}
+ busy=true;count();$('w').textContent='Đang lưu…';let r='T';
+ try{r=(await ask('/api/alarm',(+$('o').checked)+' '+(+v[0])+' '+(+v[1]))).r}catch(e){}busy=false;
+ if(r=='K'){edited=false;$('w').textContent=$('o').checked?'Đã đặt báo thức '+$('c').value+'. Nhớ đừng tắt máy nhé.':'Đã tắt báo thức.'}
+ else $('w').textContent='Chưa lưu được. Bấm lại nhé.';count()};
+$('st').onchange=()=>{tell('s'+$('st').value);$('st').blur()};$('rb').onclick=()=>tell(last.radio>0?'m0':'m1');
+$('wf').onclick=async()=>{busy=true;count();$('wf').disabled=true;$('wm').textContent='Đang tìm…';let l=[];try{l=(await ask('/api/wifi')).r}catch(e){}busy=false;$('wf').disabled=false;
+ $('ws').replaceChildren(...l.map(n=>{const o=document.createElement('option');o.textContent=o.value=n;return o}));$('nw').style.display=l.length?'block':'none';$('wm').textContent=l.length?'':'Không thấy Wi-Fi nào. Thử lại nhé.';count()};
+$('wo').onclick=async()=>{const p=$('wp').value;if(p&&(p.length<8||!/^[ -~]+$/.test(p))){$('wm').textContent='Mật khẩu có ít nhất 8 ký tự, không dấu.';return}
+ busy=true;count();let r='X';try{r=(await ask('/api/wifi',$('ws').value+'\n'+p)).r}catch(e){}busy=false;count();
+ if(r=='K'){$('wp').value='';$('nw').style.display='none';$('wm').textContent='Đã lưu. Bấm nghe thử nhé.'}else $('wm').textContent='Chưa lưu được. Bấm lại nhé.'};
+t.oninput=count;document.onvisibilitychange=()=>{if(document.hidden){held.clear();paint()}else join()};count();join();
+</script></body></html>

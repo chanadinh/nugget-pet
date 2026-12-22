@@ -121,6 +121,7 @@ add_subdirectory(apps/lcd)
 add_subdirectory(apps/bl)
 
 add_subdirectory(apps/template)
+add_subdirectory(apps/nuggetpet)
 add_subdirectory(apps/smoketest)
 add_subdirectory(apps/bench)
 add_subdirectory(apps/ogvegas)

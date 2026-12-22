@@ -1,0 +1,70 @@
+# Nugget pet 🟡🩷
+
+**A pocket pet that sings along to internet radio.** Custom firmware for the [FREE-WILi OG](https://freewili.com), a five-button gadget with two RP2040 chips and a Wi-Fi module.
+
+![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
+
+It started as a handmade gift. This is the shareable version: draw your own character, record your own voice, write your own notes, and give it to someone.
+
+## What it does
+
+- **A pet with feelings.** It gets hungry, bored and sleepy. Feed it, hug it, play with it. Tilt the board and it slides; shake it and it gets dizzy.
+- **Internet radio.** Six stations. The pet sings, and the song name scrolls underneath.
+- **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
+- **Game Boy.** Load a game you own, and use the phone as the controller.
+- **Alarm clock, voice recorder, talk-back game**, date and time, and outdoor temperature from an AcuRite wireless thermometer.
+- **Two characters, two languages** (English and Vietnamese). The phone page is in Vietnamese only for now, and a translation would be very welcome.
+
+## The fun technical bits
+
+- MP3 decoding on a Cortex-M0+: 128 kbps stereo takes about 55% of one RP2040 at 200 MHz, with a hand-written multiply because the M0+ has no 32×32→64 instruction.
+- The two RP2040s share one 12.5 Mbaud serial link. One decodes the music and the other draws, sings and plays the sound at the same time.
+- The ESP32-C6 module runs MicroPython: it's the access point, web server and radio tuner in one 21 KB file.
+- Every picture is drawn by a Python script, [`gen_art.py`](../apps/nuggetpet/gen_art.py). No image files.
+
+## Build it
+
+You need a FREE-WILi OG, its ESP32-C6 (Bottlenose) Wi-Fi module for the phone page and radio, the Pico SDK with its Arm compiler, and Python 3 with `pyserial`, `esptool`, `Pillow` and `numpy`.
+
+> **This replaces the firmware your board came with.** Back it up first, and read the warnings in [`AGENTS.md`](../AGENTS.md). Never copy a display `.uf2` straight onto the display chip.
+
+```bash
+python3 tools/fw.py build nuggetpet
+python3 tools/fw.py bootloader          # once per board
+python3 tools/fw.py flash nuggetpet     # installs both chips
+```
+
+If `flash` stops partway on a Mac, the board is waiting as a drive or in BOOTSEL: run `picotool load -v -x build/apps/nuggetpet/nuggetpet_main.uf2`.
+
+**The Wi-Fi module.** Get MicroPython v1.28.0 for `ESP32_GENERIC_C6` from [micropython.org](https://micropython.org/download/ESP32_GENERIC_C6/) and write it to the module at `0x0` with esptool, through the module's own USB port. This also replaces its firmware. Then, from `apps/nuggetpet/module`:
+
+```bash
+head -c 18560 ESP32_GENERIC_C6.bin > micropython-bootloader.bin   # your downloaded file
+python3 load_gift.py          # board plugged in by USB
+python3 wifi_password.py      # choose the pet's Wi-Fi password
+```
+
+Join the network called **Nugget** and open `http://192.168.4.1`. For radio, pick a Wi-Fi network with internet on that page.
+
+## Make it yours
+
+| To change | Edit | Then run |
+|---|---|---|
+| Characters, names, notes, words | `gen_art.py` | `python3 gen_art.py` |
+| The voice | put clips in `voice_clips/` | `python3 gen_voice.py` |
+| Radio stations | `STATIONS` in `module/gift/main.py` | `python3 module/load_gift.py` |
+| The phone page | `module/gift/page.html` | `python3 module/load_gift.py` |
+
+No voice clips are included, so the pets chirp. If you record a real person, ask them first.
+
+## Good to know
+
+- It's a hobby project, tried on one board. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
+- No games are included. Use only games you own.
+- The stations belong to their broadcasters, and their addresses can change.
+
+## Licences
+
+The board code comes from [freewili/wiliOGbsp](https://github.com/freewili/wiliOGbsp), whose licence covers **FreeWili hardware only** and is not an open-source licence: see [`LICENSE`](../LICENSE) and the [original README](../README.md). The parts that came from elsewhere are listed in [`apps/nuggetpet/THIRD-PARTY.md`](../apps/nuggetpet/THIRD-PARTY.md).
+
+Made with [Claude Code](https://claude.com/claude-code).

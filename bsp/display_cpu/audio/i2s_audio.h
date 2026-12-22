@@ -757,6 +757,15 @@ bool i2s_audio_is_parked(void);
  * bus. */
 bool i2s_audio_is_idle(void);
 
+/* Added for apps/nuggetpet (not a port). Plays 16-bit mono samples from `ring`
+ * round and round until i2s_audio_stop(). `ring` must be aligned to its size,
+ * 1 << bytes_log2 bytes. The volume is the caller's business, and
+ * i2s_audio_is_idle() stays true. i2s_audio_ring_at() is what plays next. */
+/* Until the next stop, which goes back to 8000. */
+void i2s_audio_set_rate(uint32_t hz);
+bool i2s_audio_start_ring(const int16_t *ring, unsigned bytes_log2);
+const int16_t *i2s_audio_ring_at(void);
+
 /* Set the user-facing volume level, clamped to 0-10 -- the
  * `m_iVolumeAdjustment` role (default 10, matching rpI2S.h:68's own
  * default). Takes effect on the NEXT buffer fill (the currently in-flight

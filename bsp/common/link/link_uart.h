@@ -55,6 +55,11 @@ void fwog_link_uart_deinit(void);
 /* Blocking write. At 12.5 Mbaud a full 4 KB DATA frame is ~3.3 ms. */
 void fwog_link_uart_write(const void *data, size_t len);
 
+/* Added for apps/nuggetpet: the same in the background. `data` must stay as it is
+ * until fwog_link_uart_busy() is false. Other writes wait for it. */
+bool fwog_link_uart_write_dma(const void *data, size_t len);
+bool fwog_link_uart_busy(void);
+
 /* Non-blocking single byte. Returns false when the FIFO is empty.
  *
  * Call this in a tight loop during a transfer. At 12.5 Mbaud a byte arrives

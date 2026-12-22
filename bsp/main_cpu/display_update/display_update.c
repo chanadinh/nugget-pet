@@ -33,6 +33,10 @@ bool fwog_display_update_needed(const fwog_bl_hello_t *h,
  * widened around all of it. */
 #define HELLO_WAIT_MS   1000u
 #define READY_WAIT_MS   15000u
+/* The erase grows with the image: a 3.8 MB one was still erasing after 15 s.
+ * Extra patience per whole megabyte; wait_msg() returns as soon as READY
+ * arrives and keeps kicking the watchdog meanwhile. */
+#define READY_WAIT_PER_MB_MS 30000u
 #define ACK_WAIT_MS     200u
 #define RESULT_WAIT_MS  15000u
 
@@ -97,8 +101,9 @@ static fwog_display_result_t do_update(const fwog_display_image_info_t *info) {
     (void)fwog_display_status("erasing", FWOG_BL_STATUS_NO_BAR);
 
     if (!send_begin(info)) return FWOG_DISP_UPDATE_FAILED;
-    if (wait_msg(READY_WAIT_MS, &n) != FWOG_BL_MSG_READY) {
-        DIAG("[disp] no READY within %u ms\n", (unsigned)READY_WAIT_MS);
+    const uint32_t ready_ms = READY_WAIT_MS + (info->size >> 20) * READY_WAIT_PER_MB_MS;
+    if (wait_msg(ready_ms, &n) != FWOG_BL_MSG_READY) {
+        DIAG("[disp] no READY within %u ms\n", (unsigned)ready_ms);
         return FWOG_DISP_UPDATE_FAILED;
     }
 

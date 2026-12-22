@@ -24,3 +24,6 @@ AGENTS.local.md
 # They are kept out of the public repository by tools/publish.py, which builds
 # it from an explicit ALLOWLIST. Adding a new internal doc requires no
 # gitignore change; it simply will not be published unless it is listed there.
+
+# macOS
+.DS_Store

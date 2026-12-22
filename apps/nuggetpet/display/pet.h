@@ -1,0 +1,37 @@
+/* The nugget's feelings. Plain C with no hardware, so it can be tested on a computer. */
+#ifndef PET_H
+#define PET_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#define PET_HEARTS 5
+#define PET_LOVE_PER_HEART 20
+#define PET_LOVE_FULL (PET_HEARTS * PET_LOVE_PER_HEART)
+#define PET_NOTES 4
+
+typedef struct {            /* everything that is remembered when switched off */
+    uint8_t full, fun, rest;     /* 0..100 */
+    uint8_t love;                /* 0..PET_LOVE_FULL, fills the hearts */
+    uint8_t next_note;           /* which love note comes next */
+    uint8_t asleep;
+    uint8_t volume;
+    uint8_t muted : 1;           /* the first bit, so progress saved by older versions still loads */
+    uint8_t nugget : 1;          /* which character is on screen */
+    uint8_t english : 1;
+    uint8_t light : 3;           /* colour of the lights, an index in LIGHTS (note_link.h); 0 follows the mood */
+    uint8_t spare : 2;
+} pet_t;
+
+typedef enum { MOOD_HAPPY, MOOD_HUNGRY, MOOD_SULKY, MOOD_SLEEPY, MOOD_ASLEEP } mood_t;
+typedef enum { DO_FEED, DO_HUG, DO_PLAY, DO_SLEEP } action_t;
+typedef enum { DID_NOTHING, DID_EAT, DID_HUG, DID_PLAY, DID_SLEEP, DID_WAKE, NOT_HUNGRY, TOO_TIRED } result_t;
+
+void pet_new(pet_t *p);
+bool pet_valid(const pet_t *p);
+void pet_second(pet_t *p, uint32_t seconds);     /* call once a second with a running count */
+result_t pet_do(pet_t *p, action_t a);
+mood_t pet_mood(const pet_t *p);
+bool pet_shake(pet_t *p);                        /* a bit of fun; true when that woke it up */
+void pet_talk(pet_t *p, bool again);             /* `again`: so soon after the last time that it earns little */
+int pet_take_note(pet_t *p);                     /* full hearts: note 0..3 and start again; else -1 */
+#endif

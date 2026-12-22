@@ -318,6 +318,17 @@ static void unpark_internal(void) {
  * own sendI2SData(0), but the park_internal() call at the end of this
  * function supersedes it -- a stopped SM shifts nothing at all, which is what
  * the zero push was reaching for. */
+static uint32_t s_rate;                 /* 0: the usual 8000 */
+
+/* Added for apps/nuggetpet (not a port): music needs its exact rate, so this one
+ * uses the divider's fraction. */
+void i2s_audio_set_rate(uint32_t hz) {
+    if (!s_ready) return;
+    const uint32_t divider = i2s_audio_pio_divider((uint32_t)clock_get_hz(clk_sys), hz ? hz : 8000u);
+    pio_sm_set_clkdiv_int_frac(s_pio, s_sm, (uint16_t)(divider >> 8u), hz ? (uint8_t)divider : 0u);
+    s_rate = hz;
+}
+
 static void stop_internal(void) {
     dma_channel_abort((uint)s_dma_a);
     dma_channel_abort((uint)s_dma_b);
@@ -326,6 +337,7 @@ static void stop_internal(void) {
     s_total_samples = 0;
     s_playing = false;
     park_internal();
+    if (s_rate) i2s_audio_set_rate(0);
 }
 
 bool i2s_audio_init(PIO pio, uint sm) {
@@ -491,6 +503,25 @@ void i2s_audio_process(void) {
                              buffer_for(s_active), false);
     refill(s_active);
     s_active = sibling;
+}
+
+/* Added for apps/nuggetpet (not a port): loops over `ring` for good, so that a
+ * caller can keep writing just ahead of what is playing. */
+bool i2s_audio_start_ring(const int16_t *ring, unsigned bytes_log2) {
+    if (!s_ready || s_playing || ((uintptr_t)ring & ((1u << bytes_log2) - 1u))) return false;
+    unpark_internal();
+    dma_channel_config c = dma_channel_get_default_config((uint)s_dma_a);
+    channel_config_set_read_increment(&c, true);
+    channel_config_set_write_increment(&c, false);
+    channel_config_set_ring(&c, false, bytes_log2);
+    channel_config_set_transfer_data_size(&c, DMA_SIZE_16);
+    channel_config_set_dreq(&c, pio_get_dreq(s_pio, s_sm, true));
+    dma_channel_configure((uint)s_dma_a, &c, (volatile void *)&s_pio->txf[s_sm], ring, 0xFFFFFFFFu, true);
+    return true;
+}
+
+const int16_t *i2s_audio_ring_at(void) {
+    return (const int16_t *)(uintptr_t)dma_channel_hw_addr((uint)s_dma_a)->read_addr;
 }
 
 void i2s_audio_stop(void) {

@@ -36,6 +36,7 @@ bool fwog_uart_baud_ok(uint32_t clk_hz, uint32_t baud) {
 #include "platform/board.h"
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
+#include "hardware/dma.h"
 #include "hardware/uart.h"
 
 bool fwog_link_uart_init(uint32_t baud) {
@@ -69,7 +70,26 @@ void fwog_link_uart_deinit(void) {
     uart_deinit(FWOG_LINK_UART);
 }
 
+static int s_dma = -1;
+
+bool fwog_link_uart_busy(void) {
+    return s_dma >= 0 && dma_channel_is_busy((uint)s_dma);
+}
+
+bool fwog_link_uart_write_dma(const void *data, size_t len) {
+    if (s_dma < 0) s_dma = dma_claim_unused_channel(false);
+    if (s_dma < 0 || dma_channel_is_busy((uint)s_dma)) return false;
+    dma_channel_config c = dma_channel_get_default_config((uint)s_dma);
+    channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
+    channel_config_set_read_increment(&c, true);
+    channel_config_set_write_increment(&c, false);
+    channel_config_set_dreq(&c, uart_get_dreq(FWOG_LINK_UART, true));
+    dma_channel_configure((uint)s_dma, &c, &uart_get_hw(FWOG_LINK_UART)->dr, data, len, true);
+    return true;
+}
+
 void fwog_link_uart_write(const void *data, size_t len) {
+    while (fwog_link_uart_busy()) tight_loop_contents();
     uart_write_blocking(FWOG_LINK_UART, (const uint8_t *)data, len);
 }
 
