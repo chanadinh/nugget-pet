@@ -6,6 +6,10 @@
 
 It started as a handmade gift. This is the shareable version: draw your own character, record your own voice, write your own notes, and give it to someone.
 
+**[Hardware](../apps/nuggetpet/docs/HARDWARE.md)** · **[Using it](../apps/nuggetpet/docs/GUIDE.md)** · **[How it works](../apps/nuggetpet/docs/HOW-IT-WORKS.md)**
+
+![The gold nugget singing on the real board](../apps/nuggetpet/pictures/singing.jpg)
+
 ## What it does
 
 - **A pet with feelings.** It gets hungry, bored and sleepy. Feed it, hug it, play with it. Tilt the board and it slides; shake it and it gets dizzy.
