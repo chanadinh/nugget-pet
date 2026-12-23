@@ -10,11 +10,14 @@
 [![Languages: C and MicroPython](https://img.shields.io/badge/language-C%20%7C%20MicroPython-6b8fe0)](../apps/nuggetpet/docs/HOW-IT-WORKS.md)
 [![Chips: 2 x RP2040 and ESP32-C6](https://img.shields.io/badge/chips-2%C3%97%20RP2040%20%2B%20ESP32--C6-c51a4a?logo=raspberrypi&logoColor=white)](../apps/nuggetpet/docs/HARDWARE.md)
 [![Board: FREE-WILi OG](https://img.shields.io/badge/board-FREE--WILi%20OG-f0a500)](https://freewili.com)
+[![Watch on Instagram](https://img.shields.io/badge/watch-Instagram-e4405f)](https://www.instagram.com/reel/DhRObcxtP9W/)
 [![Stage: it sings](https://img.shields.io/badge/stage-it%20sings%20%F0%9F%8E%B6-46a0dc)](https://github.com/chanadinh/nugget-pet/releases/latest)
 
 **[The story](../apps/nuggetpet/docs/STORY.md)** · **[Firmware](../apps/nuggetpet/docs/FIRMWARE.md)** · **[Hardware](../apps/nuggetpet/docs/HARDWARE.md)** · **[Using it](../apps/nuggetpet/docs/GUIDE.md)** · **[How it works](../apps/nuggetpet/docs/HOW-IT-WORKS.md)** · **[Build it](#build-it)**
 
-<img src="../apps/nuggetpet/pictures/singing.jpg" width="420" alt="The gold nugget singing on the real board">
+<a href="https://www.instagram.com/reel/DhRObcxtP9W/"><img src="../apps/nuggetpet/pictures/reel.webp" width="360" alt="The gold nugget singing, being fed, hugged and played with, and falling asleep"></a>
+
+**[▶ Watch it with sound on Instagram](https://www.instagram.com/reel/DhRObcxtP9W/)**
 
 </div>
 
