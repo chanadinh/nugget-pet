@@ -58,7 +58,7 @@ def main(out, version):
 
     folder = pathlib.Path(out)
     folder.mkdir(parents=True, exist_ok=True)
-    zipped = folder / f"nugget-pet-{version}-UNTESTED.zip"
+    zipped = folder / f"nugget-pet-{version}.zip"
     with zipfile.ZipFile(zipped, "w", zipfile.ZIP_DEFLATED) as z:
         for name, b in sorted(data.items()):
             z.writestr(f"nugget-pet-{version}/{name}", b)

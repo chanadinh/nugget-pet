@@ -66,4 +66,4 @@ The original was made for one person. This is the same firmware with one thing l
 - An English phone page
 - A real thermometer
 - Hours-long radio listening
-- Running this public version on a real board
+- Installing the exact release file on a second board

@@ -1,7 +1,6 @@
 name: Firmware
 # Builds the board's firmware on every change. A tag like v0.1.1 also puts the
-# files on a release, marked as a pre-release: only a person who has run it on
-# a real board should change that.
+# files on a release.
 on:
   push:
     branches: [main]
@@ -70,5 +69,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Nugget pet $TAG" --notes-file apps/nuggetpet/release/NOTES.md

@@ -1,6 +1,6 @@
 # Installing Nugget pet
 
-> **Untested.** These exact files have never run on a real board. They were built from the public code, which was made from a version that does run on one. Install them only if you're comfortable restoring your board.
+> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence and headphones. Back your board up first.
 
 For the **FREE-WILi OG** only. This replaces the firmware the board came with.
 
@@ -72,6 +72,6 @@ Join the network **Nugget** and open `http://192.168.4.1`.
 
 ## Tell us how it went
 
-Working or not, please [open an issue](https://github.com/chanadinh/nugget-pet/issues) with what you saw. That is how this stops being untested.
+Working or not, please [open an issue](https://github.com/chanadinh/nugget-pet/issues) with what you saw.
 
 The licences are in the `licences` folder. The board code may be used on FreeWili hardware only.

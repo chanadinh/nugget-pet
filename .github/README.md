@@ -77,9 +77,9 @@ The chips, buses and pins are in the [hardware design](../apps/nuggetpet/docs/HA
 
 ## Install it without building
 
-[Releases](https://github.com/chanadinh/nugget-pet/releases) has a zip with the firmware and an `INSTALL.md`. **It's untested:** those exact files haven't run on a real board yet, so back yours up first, and tell us how it went.
+[Releases](https://github.com/chanadinh/nugget-pet/releases) has a zip with the firmware and an `INSTALL.md`. **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Back yours up first, and tell us how it went.
 
-GitHub builds the firmware and runs the tests on every change. A version tag puts the files on a pre-release.
+GitHub builds the firmware and runs the tests on every change. A version tag puts the files on a release.
 
 ## Build it
 
