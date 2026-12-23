@@ -79,7 +79,7 @@ The chips, buses and pins are in the [hardware design](../apps/nuggetpet/docs/HA
 
 [Releases](https://github.com/chanadinh/nugget-pet/releases) has a zip with the firmware and an `INSTALL.md`. **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Back yours up first, and tell us how it went.
 
-GitHub builds the firmware and runs the tests on every change. A version tag puts the files on a release.
+GitHub builds the firmware and runs the tests on every change. A version tag puts the files on a release, and the same zip on [GitHub Packages](https://github.com/chanadinh/nugget-pet/pkgs/container/nugget-pet) for people who use [ORAS](https://oras.land): `oras pull ghcr.io/chanadinh/nugget-pet:latest`.
 
 ## Build it
 

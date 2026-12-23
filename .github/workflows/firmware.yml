@@ -1,6 +1,6 @@
 name: Firmware
 # Builds the board's firmware on every change. A tag like v0.1.1 also puts the
-# files on a release.
+# files on a release and on GitHub Packages.
 on:
   push:
     branches: [main]
@@ -71,3 +71,32 @@ jobs:
         run: |
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Nugget pet $TAG" --notes-file apps/nuggetpet/release/NOTES.md
+  package:                 # the same zip on GitHub Packages, for tools such as ORAS
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ORAS_SHA256: 6cdc692f929100feb08aa8de584d02f7bcc30ec7d88bc2adc2054d782db57c64
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/oras.tar.gz https://github.com/oras-project/oras/releases/download/v1.3.0/oras_1.3.0_linux_amd64.tar.gz
+          echo "$ORAS_SHA256  /tmp/oras.tar.gz" | sha256sum -c
+          tar -xzf /tmp/oras.tar.gz -C /tmp oras
+          echo "$GH_TOKEN" | /tmp/oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          cd dist
+          /tmp/oras push "ghcr.io/$GITHUB_REPOSITORY:$TAG,latest" \
+            --artifact-type application/vnd.nugget-pet.firmware \
+            --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --annotation "org.opencontainers.image.description=Nugget pet firmware for the FREE-WILi OG. Start with INSTALL.md in the zip." \
+            --annotation "org.opencontainers.image.version=$TAG" \
+            "nugget-pet-$TAG.zip:application/zip" SHA256SUMS:text/plain
