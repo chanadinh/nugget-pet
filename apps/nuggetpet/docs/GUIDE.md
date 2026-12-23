@@ -76,6 +76,15 @@ Only useful once you've added your own voice clips. Open **Secret sentence** in 
 
 Five buttons, pressed within five seconds on the pet page, end it early: feed, hug, play, hug, feed. That's the example in the code, so change it in `her_code()` in `display/main.c`.
 
+The princess can say a phrase each time, so you know which one happened:
+
+| | Vietnamese | English |
+|---|---|---|
+| **On**, then your clips | "Đúng mật mã rồi! Bất ngờ nè!" | "Secret unlocked! Surprise!" |
+| **Off**, by the buttons | "Suỵt! Giữ bí mật nhé!" | "Shh! It's our secret!" |
+
+To hear them, make her voice on a Mac with `python3 gen_princess.py say`, then build again. Change the words in `SIGNALS` in that file. Without her voice, on goes straight to your clips, and off plays her hello. When the 10 minutes run out she switches back quietly.
+
 It compares the words and the sound of the voice. It's a toy, not a lock.
 
 ## Headphones and the Maestro board
