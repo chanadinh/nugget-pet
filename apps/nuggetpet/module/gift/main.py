@@ -304,6 +304,16 @@ STATIONS = (
     ('Chilltrax', 'server1.chilltrax.com', 9000, '/'),
     ('Cherry Radio • Nhạc trữ tình', 'a11.asurahosting.com', 6750, '/radio.mp3'),
     ('Hà Nội Community Radio', 'ha-noi-community-radio.radiocult.fm', 80, '/stream'),
+    ('Pop Hits', '24293.live.streamtheworld.com', 80, '/977_MIX_SC'),
+    ('Love Songs', 'mediagw.e-tiger.net', 80, '/stream/zc28'),
+    ('Acoustic', 'mediagw.e-tiger.net', 80, '/stream/zc12'),
+    ('K-Pop', '0n-kpop.radionetz.de', 80, '/0n-kpop.mp3'),
+    ('Tokyo Groove', 'stm.sistemayuki.com', 1155, '/stream'),
+    ('Anime', 'yggdrasil.l-w.ca', 8000, '/live'),
+    ('Disney', 'air.radioart.com', 80, '/fDisney.mp3'),
+    ('Bossa Nova', 'live.radioart.com', 80, '/fSmooth_bossa_nova.mp3'),
+    ('Romantic Piano', 'drive.uber.radio', 80, '/uber/lrromanticpiano/icecast.audio'),
+    ('Christmas', '0n-christmas.radionetz.de', 80, '/0n-christmas.mp3'),
 )
 OFF, JOINING, CALLING, PLAYING, NO_WIFI, NO_STATION, NO_HOME = 0, 1, 2, 3, -1, -2, -3   # state['radio']
 PINS = (0x60090044, 0x60090048, 0x60091594, 0x60091598)     # what pins 16 and 17 do

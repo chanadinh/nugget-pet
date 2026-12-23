@@ -30,7 +30,7 @@ It started as a handmade gift. This is the shareable version: draw your own char
 ## What it does
 
 - **A pet with feelings.** It gets hungry, bored and sleepy. Feed it, hug it, play with it. Tilt the board and it slides; shake it and it gets dizzy.
-- **Internet radio.** Six stations. The pet sings, and the song name scrolls underneath.
+- **Internet radio.** Sixteen stations, from lofi and K-pop to Vietnamese ballads and Christmas songs. The pet sings, and the song name scrolls underneath.
 - **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
 - **Game Boy.** Load a game you own, and use the phone as the controller.
 - **Alarm clock, voice recorder, talk-back game**, date and time, and outdoor temperature from an AcuRite wireless thermometer.
