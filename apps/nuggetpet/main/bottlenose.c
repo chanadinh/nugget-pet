@@ -1,4 +1,7 @@
 #include "bottlenose.h"
+#include "jack.h"
+#include "load.h"
+#include "meter.h"
 #include "common/i2c_bus.h"
 #include "common/link/link_frame.h"
 #include "common/link/link_uart.h"
@@ -39,6 +42,7 @@ static void on_rx(void) {
  * directions are only right once set; the display has to be running for that. */
 static void set_wires(uint32_t now) {
     wires_at = now;
+    jack_stop();                         /* its pins are set again too */
     fwog_io_cfg_t c;
     fwog_io_cfg_default(&c);
     const fwog_io_result_t r = fwog_io_dir_apply(&c);
@@ -180,7 +184,7 @@ static void presses_poll(uint32_t now) {
             fwog_link_uart_send_frame(out, sizeof out);
         }
     }
-    if (pad_at && now - pad_at > 400u) pad_at = 0;           /* the phone went away: let go */
+    if (pad_at && (int32_t)(now - pad_at) > 400) pad_at = 0;           /* the phone went away: let go */
     if (pad_at && now - pad_sent >= 40u) {
         pad_sent = now;
         const uint8_t out[2] = { MSG_PAD, pad };
@@ -210,6 +214,47 @@ static uint32_t song_at;
 static bool fast, radio_wanted;
 static uint32_t asked_at, allowed_at, allowed_told, said_at;
 
+/* Typing PINS: each output of the connector blinks three times, which the lights on a Maestro
+ * show, and then flickers while the inputs listen, so a wire from an output to an input is found.
+ * Only lines that are outputs anyway, and not the module's own. */
+static void pins_test(void) {
+    static const struct { uint8_t pin; const char *name; } out[] = {
+        { PIN_IO_SPI_CS, "13 spi cs" }, { PIN_IO_SPI_SCLK, "14 spi sclk" }, { PIN_IO_SPI_MOSI, "15 spi tx" },
+        { PIN_IO_GPIO_OUT, "27" }, { PIN_IO_UART_RTS, "11 uart rts" },
+    }, in[] = { { PIN_IO_UART_CTS, "10 uart cts" }, { PIN_IO_SPI_MISO, "12 spi rx" }, { PIN_IO_GPIO_IN, "26" } };
+    if (fast || radio_wanted) { DIAG("[pins] switch the radio off first\n"); return; }
+    if (!fwog_io_dir_last_fully_applied()) { DIAG("[pins] the connector is not ready\n"); return; }
+    for (unsigned i = 0; i < sizeof out / sizeof out[0]; i++) {
+        const uint8_t pin = out[i].pin;
+        const gpio_function_t was = gpio_get_function(pin);
+        const bool level = gpio_get_out_level(pin), drove = gpio_get_dir(pin) == GPIO_OUT;
+        DIAG("[pins] blinking GPIO %s\n", out[i].name);
+        gpio_put(pin, false);
+        gpio_set_dir(pin, GPIO_OUT);
+        gpio_set_function(pin, GPIO_FUNC_SIO);
+        for (unsigned k = 0; k < 6u; k++) {
+            gpio_put(pin, !(k & 1u));
+            sleep_ms(250);
+            board_watchdog_kick();
+        }
+        unsigned own = 0, same[sizeof in / sizeof in[0]] = { 0 };
+        for (unsigned k = 0; k < 400u; k++) {
+            const bool on = (k * 7u >> 2) & 1u;              /* not an even beat */
+            gpio_put(pin, on);
+            sleep_us(20);
+            own += gpio_get(pin) == on;
+            for (unsigned j = 0; j < sizeof in / sizeof in[0]; j++) same[j] += gpio_get(in[j].pin) == on;
+        }
+        DIAG("[pins] GPIO %s: %s\n", out[i].name, own == 400u ? "follows" : "DOES NOT FOLLOW");
+        for (unsigned j = 0; j < sizeof in / sizeof in[0]; j++)
+            if (same[j] == 400u) DIAG("[pins]   a wire leads to GPIO %s\n", in[j].name);
+        gpio_put(pin, level);
+        gpio_set_dir(pin, drove);
+        gpio_set_function(pin, was);
+    }
+    DIAG("[pins] done\n");
+}
+
 static void radio_ask(bool on, uint32_t now) {
     radio_wanted = on;
     asked_at = now;
@@ -227,7 +272,10 @@ static void tune(const uint8_t *m, uint32_t now) {      /* a press on the gift *
     if (m[1] == tuned) return;
     tuned = m[1];
     if (m[2] == TUNE_ON || m[2] == TUNE_OFF) radio_ask(m[2] == TUNE_ON, now);
-    else uart_puts(uart1, m[2] == TUNE_NEXT ? "@R 2\n" : "@R 3\n");
+    else if (m[2] == TUNE_RANDOM) {      /* any station, and it plays */
+        uart_puts(uart1, "@R 4\n");
+        if (!fast) radio_ask(true, now);
+    } else uart_puts(uart1, m[2] == TUNE_NEXT ? "@R 2\n" : "@R 3\n");
 }
 
 static bool from_hex(const char *hex, char *out, size_t size);
@@ -271,7 +319,10 @@ static void radio_poll(uint32_t now) {
         if (radio_wanted && now - asked_at > 3000u) radio_wanted = false;
         return;
     }
-    if (radio_wanted && !tuner_poll()) {                    /* the display needs its speaker */
+    load_spent(LOAD_WIFI);
+    const bool plays = !radio_wanted || tuner_poll();
+    load_spent(LOAD_RADIO);
+    if (!plays) {                                           /* the display needs its speaker */
         DIAG("[radio] stopped by the display\n");
         radio_ask(false, now);
     }
@@ -287,11 +338,31 @@ static void radio_poll(uint32_t now) {
         snprintf(text, sizeof text, "@C %u\n", (unsigned)allowed);
         uart_puts(uart1, text);
     }
+    static uint32_t beat_told;
+    if (jack_on() && now - beat_told >= 40u && !fwog_link_uart_busy()) {
+        beat_told = now;
+        const uint8_t out[2] = { MSG_BEAT, (uint8_t)jack_loudness() };
+        fwog_link_uart_send_frame(out, sizeof out);
+    }
     if (now - said_at >= 5000u) { said_at = now; tuner_say(); }
 }
 
 /* ---- the display ---- */
 static uint32_t note_at, told_at;
+static uint8_t loud;                     /* how loud the display plays the radio right now */
+static uint32_t loud_at;
+
+static void meter_poll(uint32_t now) {
+    static uint32_t at;
+    if (now - at < 20u) return;
+    at = now;
+    if (jack_on()) return;                                  /* the sound needs the lines */
+    if (!found || !state[0]) { meter_rest(); return; }      /* a module that starts looks at its lines */
+    if (state[7] == SCREEN_ALARM) meter_show(METER_ALARM, 0, now);
+    else if ((state[6] & FLAG_ASLEEP) || state[11] == sizeof LIGHTS - 2u) meter_show(METER_OFF, 0, now);       /* asleep, or all lights off in the settings */
+    else if (loud_at && now - loud_at < 400u) meter_show(METER_MUSIC, loud, now);
+    else meter_show(METER_HEARTS, state[5] / 20u, now);
+}
 
 static void display_poll(uint32_t now) {
     uint8_t b;
@@ -306,9 +377,13 @@ static void display_poll(uint32_t now) {
             note_at = now - 1500u;          /* the next one after a short pause */
         } else if (length == 7u && m[0] == MSG_WANT) tuner_want(m);
         else if (length == 3u && m[0] == MSG_TUNE) tune(m, now);
+        else if (length == 2u && m[0] == MSG_BEAT) { loud = m[1]; loud_at = now ? now : 1u; }
         else if (length == STATE_SIZE && m[0] == MSG_STATE) {
             if (memcmp(state + 2, m + 2, STATE_SIZE - 2u)) state_new = true;
             memcpy(state, m, STATE_SIZE);
+            tuner_jack(state[12] & 0x80u, state[12] & 15u);
+            /* On the speaker the display does this itself. */
+            if ((state[12] & 0x80u) && tuner_on() && radio_wanted && (state[7] == SCREEN_ALARM || state[7] == SCREEN_GAME)) radio_ask(false, now);
             if (press_count && press_id && state[1] == press_id) press_over(true);
         }
     }
@@ -419,6 +494,8 @@ static void check_for_command(uint32_t now) {
         at = 0;
         if (!strcmp(word, "BRIDGE")) bridge();
         else if (!strcmp(word, "PROBE")) probe();
+        else if (!strcmp(word, "PINS")) pins_test();
+        else if (!strcmp(word, "TONE")) jack_test();
         else if (!strcmp(word, "STATUS")) say_status();
         else if (!strcmp(word, "RADIO 1")) radio_ask(true, now);
         else if (!strcmp(word, "RADIO 0")) radio_ask(false, now);
@@ -482,8 +559,16 @@ void bottlenose_poll(void) {
         line_size = 0;
     }
     display_poll(now);
+    meter_poll(now);
     presses_poll(now);
     radio_poll(now);
+    static uint8_t stats[STATS_SIZE];
+    static bool stats_due;
+    if (load_second(stats, found, phones, tuner_on())) stats_due = true;
+    if (stats_due && state[7] == SCREEN_STATS && !fwog_link_uart_busy()) {
+        stats_due = false;
+        fwog_link_uart_send_frame(stats, sizeof stats);
+    }
     if (found && now - beat_at > 8000u) {
         radio_over();
         song_size = 0;

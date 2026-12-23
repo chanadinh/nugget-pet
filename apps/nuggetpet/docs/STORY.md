@@ -52,7 +52,7 @@ Then the pet learned to sing along, and the song name, six stations and a radio 
 
 ## 8. Sharing it
 
-The original was made for one person, so this version leaves the personal parts out and gives you places to put your own. See [Make it yours](../../../.github/README.md#make-it-yours).
+The original was made for one person. This is the same firmware with one thing left out: the recorded voice, which is private. There are places to put your own. See [Make it yours](../../../.github/README.md#make-it-yours).
 
 ## Ideas we dropped
 

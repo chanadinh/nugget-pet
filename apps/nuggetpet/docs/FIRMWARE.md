@@ -6,7 +6,7 @@ Nugget pet is not an app that runs on the board's own software. It **replaces al
 |---|---|---|---|
 | Main RP2040 | FREE-WILi's firmware (ours was V73) | `nuggetpet_main`, C | about 1.2 MB, with the display program inside |
 | Display RP2040 | FREE-WILi's display firmware (ours was v55) | a small bootloader, then `nuggetpet_display`, C | about 1 MB, mostly pictures |
-| ESP32-C6 module | the maker's Wi-Fi program | MicroPython 1.28 with `main.py` and `page.html` | about 35 KB on top of MicroPython |
+| ESP32-C6 module | the maker's Wi-Fi program | MicroPython 1.28 with `main.py` and `page.html` | about 42 KB on top of MicroPython |
 
 It's built on [wiliOGbsp](https://github.com/freewili/wiliOGbsp), the maker's board support package. That supplies the drivers for the screen, lights, sound, radios and sensors, the link between the chips, and the display bootloader.
 
@@ -42,6 +42,8 @@ Neither RP2040 runs an operating system. Each has one loop that must never wait 
 | `0x400000` | voice recordings: 10 of up to 60 s |
 | `0xD60000` | game save and details |
 | `0xD80000` | the game, up to 2 MB |
+| `0xFF0000` | the secret sentence, as numbers rather than sound, 8 KB |
+| `0xFF2000` | what it has learned about the battery, 48 KB |
 | last 8 KB | the pet, settings and alarm, in two copies |
 
 **Main processor:** the program at the start, and unread notes from `0x7FD000`.
@@ -56,7 +58,7 @@ The commands are on the [front page](../../../.github/README.md#build-it). What 
 - `fw.py bootloader` puts the bootloader on the display chip. Once per board.
 - `fw.py flash nuggetpet` restarts the main chip in loading mode over USB, no button needed, and copies the file.
 
-After changing the code, raise the three-digit `VERSION` of the side you changed in [`CMakeLists.txt`](../CMakeLists.txt). The board reports it over USB as `FWOG main nuggetpet 001`.
+After changing the code, raise the three-digit `VERSION` of the side you changed in [`CMakeLists.txt`](../CMakeLists.txt). The board reports it over USB as `FWOG main nuggetpet 002`.
 
 ## Back up the original first
 

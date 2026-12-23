@@ -23,14 +23,28 @@
 
 Custom firmware for the [FREE-WILi OG](https://freewili.com), a five-button gadget with two RP2040 chips and a Wi-Fi module.
 
-It started as a handmade gift. This is the shareable version: draw your own character, record your own voice, write your own notes, and give it to someone.
+It started as a handmade gift. This is the same firmware, without the recorded voice, which stays private. Draw your own character, record your own voice, write your own notes, and give it to someone.
 
 ![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
+
+## New in version 0.2
+
+![The opening, the princess, one list of settings, the stats page, the battery page, and the gold nugget's colours](../apps/nuggetpet/pictures/new.png)
+
+- **The princess** is here: the character the gift was made with, next to the gold nugget. The settings and the phone page take on the colour of whoever you pick.
+- **An opening** with stars, hearts, lights and a little tune.
+- **Thirty radio stations** and a random button. The seven lights flash with the beat.
+- **Your phone's hotspot as a backup** when the home Wi-Fi isn't there.
+- **A battery that learns itself.** It measures one run from full to empty, then gives a better percentage and the time left. It saves and switches off by itself when empty.
+- **A stats page:** how busy each chip is, memory, storage, Wi-Fi and battery.
+- **All settings in one list.**
+- **A secret sentence** you teach it. Your own recorded voice clips play only after it hears you say it.
+- **Headphones** through an I2S sound board, and **a music meter** on the Maestro board's lights.
 
 ## What it does
 
 - **A pet with feelings.** It gets hungry, bored and sleepy. Feed it, hug it, play with it. Tilt the board and it slides; shake it and it gets dizzy.
-- **Internet radio.** Sixteen stations, from lofi and K-pop to Vietnamese ballads and Christmas songs. The pet sings, and the song name scrolls underneath.
+- **Internet radio.** Thirty stations, from lofi and K-pop to Vietnamese ballads and Christmas songs. The pet sings, and the song name scrolls underneath.
 - **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
 - **Game Boy.** Load a game you own, and use the phone as the controller.
 - **Alarm clock, voice recorder, talk-back game**, date and time, and outdoor temperature from an AcuRite wireless thermometer.
@@ -58,7 +72,7 @@ The chips, buses and pins are in the [hardware design](../apps/nuggetpet/docs/HA
 
 - MP3 decoding on a Cortex-M0+: 128 kbps stereo takes about 55% of one RP2040 at 200 MHz, with a hand-written multiply because the M0+ has no 32×32→64 instruction.
 - The two RP2040s share one 12.5 Mbaud serial link. One decodes the music and the other draws, sings and plays the sound at the same time.
-- The ESP32-C6 module runs MicroPython: it's the access point, web server and radio tuner in one 21 KB file.
+- The ESP32-C6 module runs MicroPython: it's the access point, web server and radio tuner in one 25 KB file.
 - Every picture is drawn by a Python script, [`gen_art.py`](../apps/nuggetpet/gen_art.py). No image files.
 
 ## Install it without building
@@ -100,11 +114,11 @@ Join the network called **Nugget** and open `http://192.168.4.1`. For radio, pic
 | Radio stations | `STATIONS` in `module/gift/main.py` | `python3 module/load_gift.py` |
 | The phone page | `module/gift/page.html` | `python3 module/load_gift.py` |
 
-No voice clips are included, so the pets chirp. If you record a real person, ask them first.
+No voice clips are included, so the pets chirp. The clips you add, and the code made from them, are git-ignored, so they stay on your computer. On a Mac, `gen_princess.py say` makes the princess a voice from the Mac's own voices, for yourself only. If you record a real person, ask them first.
 
 ## Good to know
 
-- It's a hobby project, tried on one board. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
+- It's a hobby project, tried on one board. The newest parts have had the least use: the learned battery, switching off when empty, the secret sentence, headphones and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
 - No games are included. Use only games you own.
 - The stations belong to their broadcasters, and their addresses can change.
 

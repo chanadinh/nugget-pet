@@ -8,7 +8,7 @@
 #        @R ok|off|new       answer to @R; new: another station from here on
 #        @J state number name song   the radio; the texts in hex, - for none. Also every 3 seconds
 #   in:  @S full fun rest love flags screen on hour minute unread light
-#        @R 1|0|2|3   radio on, off, next, previous     @C total: how much music it has room for
+#        @R 1|0|2|3|4 radio on, off, next, previous, random     @C total: how much music it has room for
 #        @K saved   @F no room   @X not done   @W hex: a password   @Q: back to the console
 import machine, micropython, sys, time
 
@@ -36,7 +36,7 @@ machine.enable_irq(_irq)
 import binascii, errno, gc, hashlib, json, network, os, select, socket
 
 NAME = 'Nugget'
-state = {'ok': False, 'radio': 0, 'home': '', 'station': 0, 'song': ''}
+state = {'ok': False, 'radio': 0, 'home': '', 'spot': '', 'net': '', 'station': 0, 'song': ''}
 heard_at = None
 answer = None
 phones = []                             # open remote controls: [socket, bytes so far, last heard]
@@ -106,6 +106,8 @@ def words():
             elif w[0] == '@R':
                 if w[1] in '23':
                     choose(state['station'] + (1 if w[1] == '2' else -1))
+                elif w[1] == '4':
+                    surprise()
                 elif w[1] == '1':
                     radio_on()
                 else:
@@ -207,6 +209,18 @@ def serve(c):
             state['home'] = name
             tell()
             return reply(c, '{"r":"K"}')
+        if path == b'/api/spot':        # the phone's own hotspot; no name forgets it
+            name, _, p = body.decode().partition('\n')
+            if state['radio'] > 0 or len(name.encode()) > 32 or (name and not good(p, True)):
+                return reply(c, '{"r":"X"}')
+            if name:
+                with open('/spot', 'w') as f:
+                    f.write(name + '\n' + p)
+            elif state['spot']:
+                os.remove('/spot')
+            state['spot'] = name
+            tell()
+            return reply(c, '{"r":"K"}')
         if path == b'/api/alarm':
             on, hour, minute = [int(x) for x in body.split()]
             if on in (0, 1) and 0 <= hour < 24 and 0 <= minute < 60:
@@ -264,6 +278,10 @@ def pressed(m):                         # p0-p3 pet, k0-k4 a button, g0/g1 game,
     k, v = m[:1], m[1:]
     if k == 'm' and v in ('0', '1'):
         say('@M', v)
+    elif m == 'sr':
+        surprise()
+        if state['radio'] <= 0:
+            say('@M 1')
     elif k == 's' and v.isdigit():
         choose(int(v))
     elif k in ('p', 'k', 'g', 'r', 'l') and v in ('0', '1', '2', '3', '4'):
@@ -313,11 +331,28 @@ STATIONS = (
     ('Disney', 'air.radioart.com', 80, '/fDisney.mp3'),
     ('Bossa Nova', 'live.radioart.com', 80, '/fSmooth_bossa_nova.mp3'),
     ('Romantic Piano', 'drive.uber.radio', 80, '/uber/lrromanticpiano/icecast.audio'),
+    ('Smooth Jazz', '17563.live.streamtheworld.com', 80, '/977_SMOOJAZZ_SC'),
+    ('Piano Jazz', 'jzr-piano.ice.infomaniak.ch', 80, '/jzr-piano.mp3'),
+    ('Soul', 'jazz-wr10.ice.infomaniak.ch', 80, '/jazz-wr10-128.mp3'),
+    ('Nhạc Pháp', 'jazz-wr18.ice.infomaniak.ch', 80, '/jazz-wr18-128.mp3'),
+    ('80s Hits', 'c2.auracast.net', 8048, '/stream'),
+    ('Country', '15113.live.streamtheworld.com', 80, '/977_COUNTRY_SC'),
+    ('Japan Hits', 'quincy.torontocast.com', 2020, '/stream.mp3'),
+    ('Movie Music', 'quincy.torontocast.com', 2410, '/stream'),
+    ('Game Music', 'radio.vgmradio.com', 8040, '/stream'),
+    ('Classical', 'media-ice.musicradio.com', 80, '/ClassicFMMP3'),
+    ('Salsa', 'latinasalsa.ice.infomaniak.ch', 80, '/latinasalsa.mp3'),
+    ('Reggae', 'antares.dribbcast.com', 4346, '/stream'),
+    ('Piano for Sleep', 'air.radioart.com', 80, '/fPiano_for_sleep.mp3'),
+    ('Lullaby', 'air.radioart.com', 80, '/fLullaby.mp3'),
     ('Christmas', '0n-christmas.radionetz.de', 80, '/0n-christmas.mp3'),
 )
 OFF, JOINING, CALLING, PLAYING, NO_WIFI, NO_STATION, NO_HOME = 0, 1, 2, 3, -1, -2, -3   # state['radio']
 PINS = (0x60090044, 0x60090048, 0x60091594, 0x60091598)     # what pins 16 and 17 do
 home = network.WLAN(network.STA_IF)
+bag = []                                # stations the random button has left
+nets = []                               # what to join, in order: the home network, then the phone's hotspot
+net = net_at = 0                        # which one now, and since when
 pins = None
 allowed = sent = 0
 air = None                              # the connection to the station
@@ -368,6 +403,16 @@ def choose(n):                          # another station, playing or not
     tell()
 
 
+def surprise():                         # any station; none comes twice before all have been
+    global bag
+    if not bag:
+        bag = [n for n in range(len(STATIONS)) if n != state['station']]
+    n = bag.pop(os.urandom(1)[0] % len(bag))
+    if n == state['station']:
+        return surprise()
+    choose(n)
+
+
 def song(b):                            # StreamTitle='Somebody - Something';...
     b = b.rstrip(b'\0')
     i = b.find(b"StreamTitle='")
@@ -411,15 +456,57 @@ def around():                           # networks nearby, the strongest first
     return names[:20]
 
 
+def saved(path):                        # (name, password) of a network, or None
+    try:
+        with open(path) as f:
+            name, _, p = f.read().partition('\n')
+            return (name, p) if name else None
+    except OSError:
+        return None
+
+
+def join(n):
+    global net, net_at
+    net, net_at = n, time.ticks_ms()
+    name, p = nets[n]
+    try:
+        home.disconnect()
+    except OSError:
+        pass
+    state['net'] = name
+    try:
+        home.connect(name, p) if p else home.connect(name)
+    except OSError as e:                # the next look at it tries again
+        say('@L', state['station'], repr(e))
+    tell()
+
+
+def joining():                          # not connected: wait, or go on to the next network
+    t = time.ticks_diff(time.ticks_ms(), net_at)
+    if t < 2000:
+        return
+    failed = home.status() < 1000       # a reason; from 1000 it is still at it
+    if net + 1 < len(nets):
+        if failed or t > 25000:
+            join(net + 1)
+    elif time.ticks_diff(time.ticks_ms(), air_at) > 25000 + 20000 * (len(nets) > 1):
+        radio_off(NO_WIFI)
+    elif failed:
+        join(0)                         # around again: a hotspot may need a moment to show up
+
+
 def radio_on():
-    global link, pins, allowed, sent, tries, air_at, heard_at
+    global link, pins, allowed, sent, tries, air_at, heard_at, nets
     if link:
         return
-    try:
-        with open('/home') as f:
-            name, _, p = f.read().partition('\n')
-    except OSError:
+    nets = [n for n in (saved('/home'), saved('/spot')) if n]
+    if not nets:
         return radio(NO_HOME)
+    if state['spot']:                   # an iPhone's name has a curly apostrophe, a keyboard may type the other
+        name, p = nets[-1]
+        other = name.replace("'", '\u2019') if "'" in name else name.replace('\u2019', "'")
+        if other != name and len(other.encode()) <= 32:
+            nets.append((other, p))
     say('@R ok')
     time.sleep_ms(20)                   # let it leave
     m = machine.mem32
@@ -430,7 +517,7 @@ def radio_on():
     radio(JOINING)
     home.active(True)
     home.config(pm=network.WLAN.PM_NONE, reconnects=3)
-    home.connect(name, p) if p else home.connect(name)
+    join(0)
 
 
 def hang_up_air():
@@ -484,8 +571,11 @@ def again(e):
     air_at = time.ticks_ms()
     if tries > 5:
         radio_off(NO_STATION)
+    elif home.isconnected():
+        radio(CALLING)
     else:
-        radio(JOINING if not home.isconnected() else CALLING)
+        radio(JOINING)
+        join(0)
 
 
 def give(n):                            # n bytes of music, already in their place, to the main processor
@@ -503,8 +593,7 @@ def play():                             # a little of the radio's work
         return radio_off(OFF)           # nobody is listening to us
     if not air:
         if not home.isconnected():
-            if time.ticks_diff(now, air_at) > 25000:
-                radio_off(NO_WIFI)
+            joining()
         elif not tries or time.ticks_diff(now, air_at) > 1500:
             radio(CALLING)
             try:
@@ -582,11 +671,8 @@ wait = select.poll()
 def run():
     micropython.kbd_intr(-1)
     network_on()
-    try:
-        with open('/home') as f:
-            state['home'] = f.read().partition('\n')[0]
-    except OSError:
-        pass
+    state['home'] = (saved('/home') or ('',))[0]
+    state['spot'] = (saved('/spot') or ('',))[0]
     try:
         with open('/station') as f:
             state['station'] = int(f.read()) % len(STATIONS)

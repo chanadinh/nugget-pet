@@ -3,6 +3,7 @@
 #include "common/link/link_uart.h"
 #include "fwog_main.h"
 #include "helix/mp3dec.h"
+#include "jack.h"
 #include "note_link.h"
 #include "pico/stdlib.h"
 #include <string.h>
@@ -25,6 +26,8 @@ static unsigned frames, errors, waits, rate;
 #define LOT 3456u                        /* three frames */
 static int16_t pcm[LOT];
 static unsigned pcm_count, pcm_rate;
+static bool jack;                        /* the music goes to the I2S board */
+static int jack_volume;
 
 bool tuner_on(void) { return mp3 != 0; }
 
@@ -44,6 +47,7 @@ bool tuner_start(void) {
 void tuner_stop(void) {
     if (mp3) MP3FreeDecoder(mp3);
     mp3 = 0;
+    jack_stop();
 }
 
 void tuner_flush(void) {
@@ -55,6 +59,18 @@ void tuner_flush(void) {
     eaten = received;
     sent = want = 0;
     running = false;
+    jack_stop();
+}
+
+void tuner_jack(bool on, int volume) {
+    jack_volume = volume;
+    if (on == jack) return;
+    jack = on;
+    pcm_count = 0;
+    refused = false;
+    if (!++id) id = 1;                   /* the display starts afresh, or falls silent by itself */
+    sent = want = 0;
+    if (!on) jack_stop();
 }
 
 uint32_t tuner_allowed(void) { return eaten + sizeof in; }
@@ -120,12 +136,13 @@ bool tuner_poll(void) {
     static short out[2304];
     if (!mp3) return true;
     if (refused) return false;
+    if (jack) jack_poll();
     if (!running) {
         if (to - from < FIRST) return true;
         running = true;
     }
-    send();
-    if (pcm_count + 1152u > LOT) return true;                  /* no room for another frame */
+    if (!jack) send();
+    if (jack ? jack_on() && jack_room() < 2304u : pcm_count + 1152u > LOT) return true;      /* no room for another frame */
     if (to - from < FRAME_MOST) { running = false; waits++; return true; }
     unsigned char *p = in + from;
     int left = (int)(to - from);
@@ -148,6 +165,12 @@ bool tuner_poll(void) {
     if (r) errors++;
     else if (info.nChans >= 1 && info.nChans <= 2 && info.samprate >= 16000 && info.samprate <= 48000 && info.outputSamps > 0 && info.outputSamps <= 2304) {
         frames++;
+        if (jack) {
+            const unsigned twice = info.samprate < 32000 ? 2u : 1u;
+            rate = (unsigned)info.samprate * twice;
+            if (jack_start(rate)) jack_put(out, (unsigned)(info.outputSamps / info.nChans), (unsigned)info.nChans, twice, jack_volume);
+            return true;
+        }
         if (pcm_count && pcm_rate != (unsigned)info.samprate * (info.samprate < 32000 ? 2u : 1u)) pcm_count = 0;     /* another speed */
         keep(out, &info);
         send();
@@ -156,6 +179,8 @@ bool tuner_poll(void) {
 }
 
 void tuner_say(void) {
-    if (mp3) DIAG("[radio] %u KB in, %u waiting, %u frames at %u Hz, %u errors, %u waits, display holds %d\n", (unsigned)(received / 1024u), to - from, frames, rate,
+    if (mp3 && jack) DIAG("[radio] on the I2S board: %u KB in, %u waiting, %u frames at %u Hz, %u errors, %u waits, %u gaps, %u free\n", (unsigned)(received / 1024u),
+                          to - from, frames, rate, errors, waits, jack_gaps(), jack_room());
+    else if (mp3) DIAG("[radio] %u KB in, %u waiting, %u frames at %u Hz, %u errors, %u waits, display holds %d\n", (unsigned)(received / 1024u), to - from, frames, rate,
                   errors, waits, (int)(16320 - (int32_t)(want - sent)));
 }

@@ -1,4 +1,5 @@
 #include "bottlenose.h"
+#include "load.h"
 #include "fwog_main.h"
 #include "pico/stdlib.h"
 #include "weather.h"
@@ -33,9 +34,12 @@ int main(void) {
 
     while (true) {
         board_watchdog_kick();      /* required: see watchdog.h */
+        load_spent(LOAD_IDLE);
         bottlenose_poll();
+        load_spent(LOAD_WIFI);
         const uint32_t now = to_ms_since_boot(get_absolute_time());
         weather_poll(now);
+        load_spent(LOAD_WEATHER);
         if (!time_reached(announce_until) && now - said_at >= 500u) {
             said_at = now;
             DIAG("[nuggetpet_main] display: %s\n", fwog_display_result_text(d));

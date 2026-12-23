@@ -1,0 +1,6 @@
+# Voices stay on your own computer: the recordings, and the code made from them.
+/voice_clips/*
+!/voice_clips/README.txt
+/voice_princess/
+/display/voice.c
+/display/princess.c

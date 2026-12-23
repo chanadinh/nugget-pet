@@ -6,8 +6,8 @@
 
 | Processor | Program | Main files |
 |---|---|---|
-| Display RP2040 | the pet, screens, sound, games, alarm, recorder | `display/main.c`, `pet.c`, `music.c`, `game.c`, `rec.c`, `motion.c` |
-| Main RP2040 | MP3 decoder, thermometer, and passing messages to and from the module | `main/bottlenose.c`, `tuner.c`, `weather.c`, `notes.c` |
+| Display RP2040 | the pet, screens, sound, games, alarm, recorder | `display/main.c`, `pet.c`, `music.c`, `game.c`, `rec.c`, `motion.c`, `learn.c`, `stats.c`, `who.c`, `glow.c` |
+| Main RP2040 | MP3 decoder, thermometer, and passing messages to and from the module | `main/bottlenose.c`, `tuner.c`, `weather.c`, `notes.c`, `jack.c`, `meter.c` |
 | ESP32-C6 | Wi-Fi, web page, radio stations | `module/gift/main.py`, `page.html` |
 
 The display program is carried inside the main one, which installs it over the link between them.
@@ -52,22 +52,23 @@ Commands for the **main** processor's USB port, each followed by Enter:
 | `WEATHER` | what the thermometer listener has heard |
 | `WEATHER 215 45` | shows a made-up 21.5 °C and 45% for 20 seconds |
 | `LEVELS`, `SWEEP <s>`, `HEAR <0 or 1> <hertz> <s>` | listen with the sub-GHz radios |
+| `TONE` | plays a test tone on the headphone pins |
 | `PROBE` | what's on the expansion connector |
 | `BRIDGE` | connects USB straight to the module |
 
-On the **display** processor's port, the letters `a y g b r` press gray, yellow, green, blue and red.
+On the **display** processor's port, the letters `a y g b r` press gray, yellow, green, blue and red, and `L` prints the battery log.
 
 ## Privacy and security
 
 - The pet's network has a password you choose, and the page is only reachable on that network. Anyone who has joined can control the pet, without a further login.
 - Wi-Fi passwords are stored unencrypted on the module. Clear it before giving the board to someone else.
 - The page is plain HTTP, and so are the radio streams.
-- Recordings stay on the board.
+- Recordings stay on the board. The secret sentence is kept as numbers about its sound.
 
 ## Where things are kept
 
 | What | Where |
 |---|---|
-| Pet, settings, alarm, recordings, game and its save | display processor's flash |
+| Pet, settings, alarm, recordings, secret sentence, battery log, game and its save | display processor's flash |
 | Unread notes | main processor's flash |
 | Wi-Fi passwords and last station | the module's file system |

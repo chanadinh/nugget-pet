@@ -1,4 +1,4 @@
-/* Nugget pet: a little pet that lives on the FREE-WILi OG. Display side.
+/* Nugget pet: a little chibi princess, or a gold nugget, who lives on the FREE-WILi OG. Display side.
  *
  *   Gray sleep/wake   Yellow feed   Green hug   Blue play   Red settings
  *   Settings, then green: voice recorder. Settings, More, More: alarm and game.
@@ -14,7 +14,13 @@
 #include "alarm.h"
 #include "art.h"
 #include "battery.h"
+#include "learn.h"
+#include "stats.h"
+#include "hardware/adc.h"
+#include <malloc.h>
 #include "clip.h"
+#include "known.h"
+#include "princess.h"
 #include "font.h"
 #include "fwog_display.h"
 #include "hardware/pio.h"
@@ -27,6 +33,7 @@
 #include "sensors/mcp7940.h"
 #include "voice.h"
 #include "nugget.h"
+#include "glow.h"
 #include "music.h"
 #include "motion.h"
 #include "game.h"
@@ -37,7 +44,8 @@ FWOG_POWER_DEFAULT();
 #define WHITE RGB(255, 255, 255)
 #define INK   RGB(50, 20, 10)
 
-typedef enum { ON_WELCOME, ON_PET, ON_SETTINGS, ON_MORE, ON_NOTE, ON_VOICE, ON_LETTER, ON_EXTRA, ON_ALARM_SET, ON_ALARM, ON_RADIO = SCREEN_GAME + 1 } screen_t;
+/* The phone page knows these numbers. ON_MORE and ON_EXTRA are no longer used. */
+typedef enum { ON_WELCOME, ON_PET, ON_SETTINGS, ON_MORE, ON_NOTE, ON_VOICE, ON_LETTER, ON_EXTRA, ON_ALARM_SET, ON_ALARM, ON_RADIO = SCREEN_GAME + 1, ON_STATS = SCREEN_STATS, ON_KNOWN, ON_LOW } screen_t;
 
 static pet_t pet;
 static screen_t screen = ON_WELCOME;
@@ -72,11 +80,15 @@ TUNE(ring_4) = { {1047, 170}, {988, 170}, {784, 170}, {1047, 500}, {0, 250} };
 #define PLAY(name) play(name, sizeof name / sizeof name[0])
 
 #define SAMPLE_RATE 8000u
-static int16_t pcm[SAMPLE_RATE * 13u / 10u];         /* 1.3 seconds */
+static int16_t pcm[SAMPLE_RATE * 13u / 10u] __attribute__((aligned(8)));         /* 1.3 seconds */
 
 /* While the alarm rings it has its own volume, even when she is muted. */
 static uint8_t ring_volume;
-static int volume_now(void) { return ring_volume ? ring_volume : pet.muted || music_on() ? 0 : pet.volume; }
+static bool radio_aside(void);          /* it plays in the headphones */
+static uint8_t  beat;                    /* how loud it is there */
+static uint32_t beat_at;
+static unsigned loudness_now(uint32_t now) { return music_on() ? music_loudness() : beat_at && (int32_t)(now - beat_at) < 300 ? beat : 0; }
+static int volume_now(void) { return ring_volume ? ring_volume : pet.muted || music_on() || radio_aside() ? 0 : pet.volume; }
 
 static void play(const note_t *notes, unsigned count) {
     if (!audio_ok || !volume_now()) return;
@@ -131,18 +143,59 @@ static uint32_t chirp(say_t what) {
     return n / 8u;
 }
 
-/* Her own voice if there is a clip for this, taking turns; otherwise the tune. */
+/* The recorded voice comes only for a while after the gift has heard its secret sentence, said by
+ * the voice that taught it. Otherwise the Princess has her own. */
+#define HER_VOICE_MS 600000u
+static int       lessons;                /* below WHO_LESSONS: not learned (yet) */
+static float     spread;                 /* how much the lessons differ */
+static who_say_t said_now;
+static uint32_t  her_from;               /* 0: not now */
+static uint32_t  her_next;               /* when she speaks after the signal; 0: not waiting */
+static void known_ready(void) {
+    lessons = known_load();
+    const who_say_t *const all[WHO_LESSONS] = { known_say(0), known_say(1), known_say(2), known_say(3) };
+    if (lessons == WHO_LESSONS) spread = who_spread(all);
+}
+/* The way back before the time is up: a secret row of five buttons within five seconds. This one is only
+ * an example, and anybody can read it here: feed, hug, play, hug, feed. Choose your own. */
+static bool her_code(uint8_t pressed, uint32_t now) {
+    static const uint8_t code[5] = { FWOG_BTN_BIT(FWOG_BTN_YELLOW), FWOG_BTN_BIT(FWOG_BTN_GREEN), FWOG_BTN_BIT(FWOG_BTN_BLUE),
+                                     FWOG_BTN_BIT(FWOG_BTN_GREEN), FWOG_BTN_BIT(FWOG_BTN_YELLOW) };
+    static uint8_t last[5];
+    static uint32_t at[5];
+    for (unsigned i = 0; i < 4u; i++) { last[i] = last[i + 1u]; at[i] = at[i + 1u]; }
+    last[4] = pressed;
+    at[4] = now;
+    if (memcmp(last, code, sizeof code) != 0 || now - at[0] > 5000u) return false;
+    memset(last, 0, sizeof last);
+    return her_from != 0;
+}
+static const clip_t *clips(say_t what, unsigned *count) {
+    if (her_from && (int32_t)(to_ms_since_boot(get_absolute_time()) - her_from) > (int32_t)HER_VOICE_MS) her_from = 0;     /* her_from can be 1 ms ahead */
+    if ((her_from || lessons < WHO_LESSONS) && voice_count[what]) {     /* no secret sentence yet: always */
+        *count = voice_count[what];
+        return voice_clip[what];
+    }
+    *count = princess_count[pet.english][what];
+    return princess_clip[pet.english][what];
+}
+
+/* The secret was right: 0 for the sentence, 1 for the buttons. */
+static uint32_t her_signal(int which) { return princess_signal[pet.english][which].samples ? speak(&princess_signal[pet.english][which]) : 0u; }
+
+/* A clip for this if there is one, taking turns; otherwise the tune. */
 static uint32_t say_or(say_t what, const note_t *notes, unsigned count) {
     if (pet.nugget) return chirp(what);
     static uint8_t turn[SAY_COUNT];
-    if (!voice_count[what]) {                          /* no clips: the made-up chirps, or the tune */
+    unsigned n;
+    const clip_t *c = clips(what, &n);
+    if (!n) {                                          /* no clips: the made-up chirps, or the tune */
         if (nugget_count[what]) return chirp(what);
         play(notes, count);
         return 0;
     }
-    const clip_t *c = &voice_clip[what][turn[what]];
-    turn[what] = (uint8_t)((turn[what] + 1u) % voice_count[what]);
-    return speak(c);
+    turn[what] = (uint8_t)((turn[what] + 1u) % n);
+    return speak(&c[turn[what]]);
 }
 
 /* Any clip of `also` or the random pool, but none of the last few again. */
@@ -150,12 +203,13 @@ static uint32_t say_random(int also) {
     if (pet.nugget) return chirp(also >= 0 && roll() % 2u ? (say_t)also : SAY_RANDOM);
     static const clip_t *recent[6];
     static unsigned at;
-    const unsigned own = also < 0 ? 0u : voice_count[also], pool = voice_count[SAY_RANDOM];
+    unsigned own = 0, pool;
+    const clip_t *mine = also < 0 ? NULL : clips((say_t)also, &own), *any = clips(SAY_RANDOM, &pool);
     if (!own && !pool) return chirp(SAY_RANDOM);
     const clip_t *c = NULL;
     for (int tries = 0; tries < 20; tries++) {
         const bool from_own = own && (!pool || roll() % 2u);          /* half of the time its own clips */
-        c = from_own ? &voice_clip[also][roll() % own] : &voice_clip[SAY_RANDOM][roll() % pool];
+        c = from_own ? &mine[roll() % own] : &any[roll() % pool];
         bool again = false;
         for (unsigned i = 0; i < 6; i++) again = again || recent[i] == c;
         if (!again) break;
@@ -297,7 +351,7 @@ static void stamp_turned(int id, int cx, int bottom, float angle) {
 static void stamp1(int id, int cx, int bottom) { stamp(id, cx, bottom, art[id].w, art[id].h); }
 
 static void shadow(int cx, int half) {
-    const uint16_t c = night ? RGB(18, 18, 48) : RGB(66, 26, 60);
+    const uint16_t c = screen == ON_WELCOME ? (pet.nugget ? RGB(44, 18, 4) : RGB(36, 10, 42)) : night ? RGB(18, 18, 48) : RGB(66, 26, 60);
     if (half < 8) half = 8;
     for (int y = -6; y <= 6; y++) {
         const int w = (int)(sqrtf(1.0f - (float)(y * y) / 42.0f) * (float)half);
@@ -365,7 +419,7 @@ static uint8_t outside_humidity;
 static uint32_t outside_at;                 /* 0: nothing heard */
 
 static void draw_outside(void) {
-    if (!outside_at || to_ms_since_boot(get_absolute_time()) - outside_at > 20000u) return;
+    if (!outside_at || (int32_t)(to_ms_since_boot(get_absolute_time()) - outside_at) > 20000) return;
     char s[16];
     const int t = pet.english ? outside_tenths * 9 / 5 + 320 : outside_tenths;
     snprintf(s, sizeof s, "%d°%c", (t + (t < 0 ? -5 : 5)) / 10, pet.english ? 'F' : 'C');
@@ -509,12 +563,12 @@ static void draw_scene(uint32_t now) {
         break;
     }
     /* The radio is on: she sings along. The mouth opens when it is louder than it was on average. */
-    const bool sings = music_on() && react == R_NONE && !pet.asleep && talk == TALK_OFF && screen == ON_PET;
+    const bool sings = (music_on() || radio_aside()) && react == R_NONE && !pet.asleep && talk == TALK_OFF && screen == ON_PET;
     if (sings) {
         static float usual;
         static bool open;
         static uint32_t moved_at;
-        const float loud = (float)music_loudness();
+        const float loud = (float)loudness_now(now);
         usual += (loud - usual) * 0.06f;
         if (now - moved_at >= 110u && (loud > 3.0f && loud > usual * 0.95f) != open) { open = !open; moved_at = now; }
         if (open && now - moved_at > 520u) { open = false; moved_at = now; }        /* a breath in between */
@@ -565,14 +619,136 @@ static void draw_scene(uint32_t now) {
 }
 
 /* Shown for a moment when the board is switched on. */
-static void draw_welcome(void) {
-    const uint16_t bg = pet.nugget ? RGB(255, 232, 170) : RGB(255, 208, 224);
-    st7789_clear(bg);
-    if (pet.nugget) put(ART_FACE_HAPPY, 18, 66, 0, bg);
-    else put(ART_WELCOME, 6, 22, 0, bg);
-    put(ART_L_HELLO, 168, 72, pet.nugget ? RGB(110, 60, 10) : RGB(120, 30, 80), bg);
-    put(ART_L_HELLO_NAME, 168, 114, pet.nugget ? RGB(196, 116, 0) : RGB(226, 40, 110), bg);
-    for (unsigned i = 0; i < 3; i++) put(ART_HEART, 199u + i * 28u, 164, 0, bg);
+/* The opening: a starry sky, she drops in and bounces, hearts and stars burst out, then hello. */
+#define OPENING_MS 4200u
+#define LANDS_MS   950u
+static uint32_t opening_at;
+static bool opening_said;
+static uint16_t sky(void) { return pet.nugget ? RGB(74, 34, 8) : RGB(58, 18, 66); }
+
+/* Its music: a music box while the stars come out, a slide down with the fall, a bounce, then sparkles.
+ * All of it is made here. Deeper and rounder for the nugget. */
+#define JINGLE_MS 1750u
+_Static_assert(sizeof heard / sizeof heard[0] >= JINGLE_MS * SAMPLE_RATE / 1000u, "the music fits");
+static void ding(float hz, uint32_t at_ms, float loud, float long_ms) {
+    const unsigned cap = sizeof heard / sizeof heard[0], from = at_ms * SAMPLE_RATE / 1000u, end = JINGLE_MS * SAMPLE_RATE / 1000u;
+    if (pet.nugget) hz *= 0.6674f;
+    const float turn = 6.2831853f / (float)SAMPLE_RATE, fall = expf(-1000.0f / (long_ms * (float)SAMPLE_RATE));
+    float a = loud;
+    for (unsigned i = from, k = 0; i < end && i < cap && a > 40.0f; i++, k++, a *= fall) {
+        const float w = turn * hz * (float)k, in = k < 16u ? (float)k / 16.0f : 1.0f, out = end - i < 400u ? (float)(end - i) / 400.0f : 1.0f;
+        const float bell = pet.nugget ? sinf(w) + 0.18f * sinf(4.0f * w) : sinf(w) + 0.30f * sinf(3.0f * w);
+        int32_t v = heard[i] + (int32_t)(a * in * out * bell);
+        heard[i] = (int16_t)(v > 32000 ? 32000 : v < -32000 ? -32000 : v);
+    }
+}
+static void jingle(void) {
+    static const uint16_t stars[6] = { 784, 988, 1175, 1319, 1568, 1976 }, sparkle[5] = { 1047, 1319, 1568, 2093, 2637 };
+    if (!audio_ok || !volume_now()) return;
+    i2s_audio_stop();
+    memset(heard, 0, JINGLE_MS * SAMPLE_RATE / 1000u * sizeof heard[0]);
+    for (uint32_t i = 0; i < 6u; i++) ding((float)stars[i], i * 80u, 5200.0f, 130.0f);
+    float w = 0.0f;                                                      /* down with the fall */
+    for (unsigned i = 0; i < 400u * SAMPLE_RATE / 1000u; i++) {
+        const float p = (float)i / (400.0f * (float)SAMPLE_RATE / 1000.0f);
+        w += 6.2831853f * (pet.nugget ? 620.0f : 930.0f) * (1.0f - 0.62f * p) / (float)SAMPLE_RATE;
+        heard[i + 540u * SAMPLE_RATE / 1000u] += (int16_t)(3600.0f * sinf(3.14159f * p) * sinf(w));
+    }
+    ding(262.0f, LANDS_MS, 11000.0f, 70.0f);                             /* lands, and once more, softer */
+    ding(330.0f, LANDS_MS + 330u, 4500.0f, 60.0f);
+    for (uint32_t i = 0; i < 5u; i++) ding((float)sparkle[i], LANDS_MS + 60u + i * 75u, 5600.0f, 170.0f);
+    i2s_audio_set_volume(volume_now());
+    i2s_audio_start(heard, JINGLE_MS * SAMPLE_RATE / 1000u, true, false);
+}
+
+static void draw_welcome(void) {         /* the empty sky; draw_opening does the rest */
+    st7789_clear(sky());
+    opening_at = to_ms_since_boot(get_absolute_time());
+    opening_said = false;
+}
+
+static const char *hello_text(void) {
+    const int h = clock_ok ? today.hour : -1;
+    if (h < 0) return pet.english ? "Hello," : "Chào em,";
+    if (h >= 4 && h < 11) return pet.english ? "Good morning," : "Chào buổi sáng,";
+    if (h >= 11 && h < 18) return pet.english ? "Good afternoon," : "Chào buổi chiều,";
+    return pet.english ? "Good evening," : "Chào buổi tối,";
+}
+
+static void draw_opening(uint32_t now) {
+    static const uint8_t star[18][2] = { {14, 20}, {40, 62}, {30, 118}, {62, 12}, {76, 90}, {58, 138}, {98, 30}, {118, 8}, {150, 22},
+        {172, 56}, {188, 10}, {206, 84}, {222, 34}, {240, 66}, {236, 124}, {200, 140}, {246, 14}, {10, 86} };
+    const uint32_t t = now - opening_at;
+    const uint16_t bg = sky();
+    for (unsigned i = 0; i < SCENE_W * SCENE_H; i++) scene[i] = bg;
+    for (unsigned i = 0; i < 18; i++) {                                  /* they come one by one and twinkle */
+        if (t < i * 45u) break;
+        const int glow = 9 + (int)(6.0f * sinf((float)t / 240.0f + (float)i * 1.7f));
+        const int x = star[i][0], y = star[i][1];
+        for (int d = -2; d <= 2; d++) {
+            const unsigned a = (unsigned)(d ? glow / (d < 0 ? -d : d) : 14);
+            uint16_t *p = &scene[y * SCENE_W + x + d], *q = &scene[(y + d) * SCENE_W + x];
+            *p = blend(*p, RGB(255, 240, 200), a);
+            if (d) *q = blend(*q, RGB(255, 240, 200), a);
+        }
+    }
+    if (t >= LANDS_MS && t < LANDS_MS + 900u) {                          /* the burst, behind her */
+        const float p = (float)(t - LANDS_MS) / 900.0f, far = 118.0f * (1.0f - (1.0f - p) * (1.0f - p));
+        const int size = (int)(26.0f * (p < 0.2f ? p * 5.0f : 1.0f - (p - 0.2f) * 1.1f));
+        for (int i = 0; i < 12 && size > 2; i++) {
+            const float a = (float)i * 0.5236f + p * 0.5f;
+            stamp(i % 2 ? ART_STAR : ART_HEART, 128 + (int)(far * cosf(a)), 82 + (int)(far * 0.56f * sinf(a)) + size / 2, size, size);
+        }
+    }
+    if (t >= LANDS_MS - 480u) {
+        float lift = 0.0f, squash = 0.0f;
+        int face = pet.nugget ? ART_NUG_PLAY : ART_FACE_PLAY;
+        if (t < LANDS_MS) {
+            const float p = (float)(LANDS_MS - t) / 480.0f;              /* falling: 1 at the top */
+            lift = 190.0f * (1.0f - (1.0f - p) * (1.0f - p));
+            squash = -0.05f;
+        } else {
+            const float s = (float)(t - LANDS_MS), left = s < 900.0f ? 1.0f - s / 900.0f : 0.0f;
+            lift = 26.0f * left * left * fabsf(sinf(s / 105.0f));
+            squash = left * (lift < 3.0f ? 0.13f : -0.03f) + 0.014f * sinf(s / 330.0f);
+            if (t > LANDS_MS + 1000u) face = t % 1500u < 160u ? (pet.nugget ? ART_NUG_BLINK : ART_FACE_BLINK) : t > 3100u ? (pet.nugget ? ART_NUG_LOVE : ART_FACE_LOVE) : pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY;
+        }
+        if (t >= LANDS_MS) shadow(128, 42 - (int)lift);
+        stamp(face, 128, 150 - (int)lift, (int)((float)art[face].w * (1.0f + squash)), (int)((float)art[face].h * (1.0f - squash)));
+        if (t > 2300u) floaters(ART_HEART, t - 2300u, 5);
+    }
+    st7789_set_window(32, 0, SCENE_W, SCENE_H);
+    st7789_blit(scene, SCENE_W * SCENE_H);
+
+    static unsigned shown;                                               /* the words, each drawn once */
+    if (t < 1500u) shown = 0;
+    if (shown == 0 && t >= 1500u) {
+        const char *const h = hello_text(), *const end = h + strlen(h);
+        put_text(((int)ST7789_W - (int)text_width(h, end)) / 2, 164, h, end, WHITE, bg);
+        shown = 1;
+    }
+    if (shown == 1 && t >= 1900u) {
+        const int name = pet.english ? ART_E_HELLO_NAME : ART_L_HELLO_NAME;
+        put(name, (ST7789_W - art[name].w) / 2u, 194, pet.nugget ? RGB(255, 196, 60) : RGB(255, 130, 180), bg);
+        shown = 2;
+    }
+    if (shown >= 2 && shown < 6 && t >= 2300u + (shown - 2u) * 180u) {   /* two hearts on each side */
+        static const uint16_t at[4] = { 14, 282, 46, 250 };
+        put(ART_HEART, at[shown - 2u], 200, 0, bg);
+        shown++;
+    }
+}
+
+/* The lights fill up from one end while it opens, then beat once. */
+static void opening_leds(uint32_t now) {
+    const uint32_t t = now - opening_at;
+    for (unsigned i = 0; i < FWOG_LED_COUNT; i++) {
+        const int lit = (int)(t / 4u) - (int)(i * 1000u / 4u * 3u / FWOG_LED_COUNT / 1u);
+        unsigned level = lit < 0 ? 0u : lit > 200 ? 200u : (unsigned)lit;
+        if (t > 3000u) level = 200u - (t - 3000u > 1200u ? 1200u : t - 3000u) / 8u;
+        ws2812_set_color(i, (uint8_t)(60u * level / 200u), (uint8_t)((pet.nugget ? 32u : 0u) * level / 200u), (uint8_t)((pet.nugget ? 0u : 20u) * level / 200u));
+    }
+    ws2812_process();
 }
 
 /* ---- the still parts ---- */
@@ -617,32 +793,44 @@ static void draw_meters(void) {
 }
 
 /* ---- battery ---- */
+static uint32_t press_at;                /* the last button */
 static bool charger_ok, charging;
 static int battery = -1;                 /* percent, or -1 while unknown */
 static int cell_mv;
+static bool in_game;
+static bool battery_dead;                /* the gift has to switch itself off */
+static bool battery_low, battery_told;   /* time to ask for the charger, and done so */
 
 static void read_battery(void) {
-    bq25896_telemetry_t t;
-    if (!charger_ok || !bq25896_read_all(&t) || t.vbat_mv < 2800u) { battery = -1; return; }
-    charging = t.chg_stat == BQ25896_CHG_PRE_CHARGE || t.chg_stat == BQ25896_CHG_FAST_CHARGE;
-    /* Charging pushes the voltage up a little; take that back out. */
-    const int mv = (int)t.vbat_mv - (charging ? (int)t.ichg_ma * 15 / 100 : 0);
-    cell_mv = cell_mv ? (cell_mv * 7 + mv) / 8 : mv;
-    const int now_pct = battery_percent(cell_mv);
-    if (t.chg_stat == BQ25896_CHG_DONE) battery = 100;
-    else if (battery < 0 || abs(now_pct - battery) >= 2) battery = now_pct;       /* no flicker */
-    if (charging && battery > 99) battery = 99;
+    static battery_t b = { .percent = -1 };
+    const bool radio = music_on() || (beat_at && (int32_t)(to_ms_since_boot(get_absolute_time()) - beat_at) < 1000);
+    bq25896_telemetry_t t = {0};
+    if (!charger_ok) charger_ok = bq25896_start_charging();
+    const bool ok = charger_ok && bq25896_read_all(&t);
+    battery_look(&b, ok, t.vbat_mv > BATTERY_BLANK && radio ? t.vbat_mv + battery_lift : t.vbat_mv, t.ichg_ma, t.chg_stat == BQ25896_CHG_PRE_CHARGE || t.chg_stat == BQ25896_CHG_FAST_CHARGE,
+                 t.chg_stat == BQ25896_CHG_DONE);
+    battery = b.percent;
+    charging = b.charging;
+    cell_mv = b.mv;
+    const bool plugged = t.vbus_attached || charging || t.chg_stat == BQ25896_CHG_DONE;
+    if (battery_empty(&b, ok, t.vbat_mv, plugged)) battery_dead = true;
+    if (!ok || t.vbat_mv <= BATTERY_BLANK) return;
+    if (plugged) battery_low = battery_told = battery_dead = false;
+    else if (cell_mv < 3300) battery_low = true;
+    const uint32_t now = to_ms_since_boot(get_absolute_time());
+    learn_look(t.vbat_mv, (radio ? LOAD_MUSIC : 0u) | (in_game || now - press_at < 120000u ? LOAD_BRIGHT : 0u) | (in_game ? LOAD_GAME : 0u),
+               plugged, t.chg_stat == BQ25896_CHG_DONE, !in_game && talk == TALK_OFF && (!audio_ok || i2s_audio_is_idle()), now);
 }
 
 static void draw_battery(unsigned x, unsigned y, uint16_t bg) {
     st7789_fill_rect((uint16_t)x, (uint16_t)y, 62, 16, bg);
-    if (battery < 0) return;
-    const uint16_t w = (uint16_t)((battery * 14 + 99) / 100);
+    const uint16_t w = battery < 0 ? 0 : (uint16_t)((battery * 14 + 99) / 100);
     st7789_fill_rect((uint16_t)x, (uint16_t)(y + 3u), 18, 10, WHITE);
     st7789_fill_rect((uint16_t)(x + 18u), (uint16_t)(y + 6u), 2, 4, WHITE);
     st7789_fill_rect((uint16_t)(x + 1u), (uint16_t)(y + 4u), 16, 8, bg);
-    st7789_fill_rect((uint16_t)(x + 2u), (uint16_t)(y + 5u), w, 6,
+    if (w) st7789_fill_rect((uint16_t)(x + 2u), (uint16_t)(y + 5u), w, 6,
                      charging ? RGB(90, 210, 110) : battery <= 15 ? RGB(255, 70, 60) : accent());
+    if (battery < 0) return;             /* the sign stays, without a number */
     char digits[8];
     snprintf(digits, sizeof digits, "%d", battery);
     unsigned at = x + 22u;
@@ -657,7 +845,7 @@ static void draw_settings_battery(void) { draw_battery(254, 6, wall()); }
 static void draw_pet_screen(void) {
     st7789_clear(wall());
     st7789_fill_rect(0, SCENE_Y + GROUND_Y, SCENE_X, SCENE_H - GROUND_Y, ground());
-    put(!pet.nugget ? ART_TITLE : pet.english ? ART_TITLE_GOLD_EN : ART_TITLE_GOLD, 6, 4, accent(), wall());
+    put(!pet.nugget ? (pet.english ? ART_TITLE_EN : ART_TITLE) : pet.english ? ART_TITLE_GOLD_EN : ART_TITLE_GOLD, 6, 4, accent(), wall());
     put(ART_L_FULL, 10, 50, WHITE, wall());
     put(ART_L_FUN, 10, 88, WHITE, wall());
     put(ART_L_REST, 10, 126, WHITE, wall());
@@ -667,59 +855,12 @@ static void draw_pet_screen(void) {
     draw_buttons(pet.asleep ? ART_L_WAKE : ART_L_SLEEP, ART_L_FEED, ART_L_HUG, ART_L_PLAY, ART_L_MENU);
 }
 
-static void draw_address(void) {
-    st7789_fill_rect(0, 170, ST7789_W, FONT_HEIGHT, wall());
-    const char *end = web_address + strlen(web_address);
-    put_text(((int)ST7789_W - (int)text_width(web_address, end)) / 2, 170, web_address, end, accent(), wall());
-}
-
-static void draw_volume(void) {
-    st7789_fill_rect(0, 62, ST7789_W, 32, wall());
-    put(pet.muted ? ART_L_MUTED : ART_L_VOLUME, 85, 63, WHITE, wall());
-    for (unsigned i = 0; i < 10; i++)
-        st7789_fill_rect((uint16_t)(16u + i * 29u), 100, 26, 34, !pet.muted && i < pet.volume ? accent() : dim());
-}
-
-static void draw_settings_screen(void) {
-    st7789_clear(wall());
-    put(ART_L_SETTINGS, 10, 10, accent(), wall());
-    draw_settings_battery();
-    draw_volume();
-    put(ART_L_OFF_HINT, 10, 142, WHITE, wall());
-    draw_address();
-    draw_buttons(ART_L_MORE, ART_L_QUIET, ART_L_VOICE, ART_L_LOUD, ART_L_BACK);
-}
-
-/* Second page of the settings: who is on screen, the language, and silence. */
-static void say_line(int y, const char *s, uint16_t fg) { put_text(152, y, s, s + strlen(s), fg, wall()); }
-
-static void draw_more_screen(void) {
-    st7789_clear(wall());
-    put(ART_L_MORE_TITLE, 10, 6, accent(), wall());
-    put(ART_FACE_HAPPY, 8, pet.nugget ? 72 : 60, 0, wall());
-    const bool en = pet.english;
-    say_line(42, en ? "Character" : "Nhân vật", accent());
-    say_line(66, pet.nugget ? (en ? "Gold nugget" : "Cục vàng") : "Hồng", WHITE);
-    say_line(92, en ? "Language" : "Ngôn ngữ", accent());
-    say_line(116, en ? "English" : "Tiếng Việt", WHITE);
-    say_line(142, en ? "Sound" : "Âm thanh", accent());
-    say_line(166, pet.muted ? (en ? "Off" : "Tắt") : (en ? "On" : "Bật"), WHITE);
-    draw_buttons(ART_L_WHO, ART_L_LANG, pet.muted ? ART_L_UNMUTE : ART_L_MUTE, ART_L_MORE, ART_L_BACK);
-}
-
-/* Third page: the alarm and the game. */
-static void draw_light(void) {
-    static const char *const name[2][5] = { { "Tâm trạng", "Xanh", "Vàng", "Đỏ", "Tắt" }, { "Her mood", "Green", "Yellow", "Red", "Off" } };
-    static const uint16_t colour[5] = { WHITE, RGB(90, 220, 110), RGB(255, 210, 60), RGB(255, 90, 90), RGB(170, 150, 170) };
-    st7789_fill_rect(152, 170, ST7789_W - 152, FONT_HEIGHT, wall());
-    say_line(148, pet.english ? "Lights" : "Màu đèn", accent());
-    say_line(170, pet.english && pet.nugget && !pet.light ? "Its mood" : name[pet.english][pet.light], colour[pet.light]);
-}
-
 /* ---------------------------------------------------------------- radio -- */
 static uint8_t  tune_id, tune_what;      /* a press on its way to the main processor */
 static uint32_t tune_sent, tune_from;    /* tune_from 0: nothing is */
 static bool     radio_new;
+
+static bool radio_aside(void) { return pet.headphones && radio_does == RADIO_PLAYING; }
 
 static void radio_press(uint8_t what, uint32_t now) {
     if (tune_from) return;               /* one at a time */
@@ -737,7 +878,7 @@ static void radio_poll(uint32_t now) {
         radio_new = true;
     }
     if (!tune_from) return;
-    if (now - tune_from > 2000u) { tune_from = 0; return; }
+    if ((int32_t)(now - tune_from) > 2000) { tune_from = 0; return; }
     if (now - tune_sent < 80u || !(uart_get_hw(FWOG_LINK_UART)->fr & UART_UARTFR_TXFE_BITS)) return;
     tune_sent = now;
     const uint8_t out[3] = { MSG_TUNE, tune_id, tune_what };
@@ -794,7 +935,7 @@ static void draw_radio(void) {
     default: break;
     }
     radio_text(108, say, accent(), 2);
-    draw_buttons(-1, ART_L_PREV, radio_does > 0 && radio_does != 99 ? ART_L_STOP : ART_L_LISTEN, ART_L_NEXT, ART_L_BACK);
+    draw_buttons(ART_L_RANDOM, ART_L_PREV, radio_does > 0 && radio_does != 99 ? ART_L_STOP : ART_L_LISTEN, ART_L_NEXT, ART_L_BACK);
 }
 
 static void draw_radio_screen(void) {
@@ -803,19 +944,152 @@ static void draw_radio_screen(void) {
     draw_radio();
 }
 
-static void draw_extra_screen(void) {
-    st7789_clear(wall());
-    put(ART_L_MORE_TITLE, 10, 6, accent(), wall());
-    put(pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY, 8, pet.nugget ? 72 : 60, 0, wall());
+/* ---------------------------------------------------------------- stats -- */
+static uint8_t  main_stats[STATS_SIZE];
+static uint32_t main_stats_at;           /* 0: never */
+static int      stats_page;
+
+static uint16_t stats_colour(int c) {
+    switch (c) {
+    case STATS_BACK:   return wall();
+    case STATS_ACCENT: return accent();
+    case STATS_DIM:    return dim();
+    case STATS_GREEN:  return RGB(90, 210, 110);
+    case STATS_YELLOW: return RGB(255, 180, 50);
+    case STATS_RED:    return RGB(255, 80, 70);
+    default:           return WHITE;
+    }
+}
+static void stats_text(int x, int y, const char *s, int c) { put_text(x, y, s, s + strlen(s), stats_colour(c), wall()); }
+static void stats_box(int x, int y, int w, int h, int c) {
+    if (w > 0) st7789_fill_rect((uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h, stats_colour(c));
+}
+static int stats_width(const char *s) { return (int)text_width(s, s + strlen(s)); }
+
+static int chip_degrees(void) {          /* the processor's own sensor, good to a few degrees */
+    static bool ready;
+    if (!ready) { adc_init(); adc_set_temp_sensor_enabled(true); adc_select_input(4); ready = true; sleep_ms(1); }
+    uint32_t sum = 0;
+    for (int i = 0; i < 16; i++) sum += adc_read();
+    return (int)(27.0f - ((float)sum / 16.0f * 3.3f / 4096.0f - 0.706f) / 0.001721f + 0.5f);
+}
+
+static void draw_stats(bool everything) {
+    extern char __flash_binary_end, __bss_end__;
+    static const stats_pen_t pen = { stats_text, stats_box, stats_width };
+    const uint32_t now = to_ms_since_boot(get_absolute_time());
+    const uint32_t program = (uint32_t)&__flash_binary_end - XIP_BASE;
+    const stats_t s = {
+        .english = pet.english, .battery = battery, .cell_mv = cell_mv, .charging = charging,
+        .degrees = chip_degrees(), .uptime_s = now / 1000u,
+        .flash_kb = program / 1024u + (uint32_t)rec_count() * 960u + (game_ready() ? 2048u : 0u),       /* whole places */
+        .ram_kb = ((uint32_t)&__bss_end__ - SRAM_BASE + mallinfo().uordblks + 2u * 4096u) / 1024u,        /* and the stacks' banks */
+        .recordings = rec_count(), .recording_slots = REC_SLOTS, .game = game_ready(),
+        .sound_on = music_on() || !i2s_audio_is_idle(),
+        .learn_step = (int)learn_step(), .learn_so_far = learn_so_far(), .learn_minutes = learn_minutes(),
+        .main = main_stats_at && (int32_t)(now - main_stats_at) < 5000 ? main_stats : NULL };
+    if (everything) {
+        st7789_clear(wall());
+        draw_buttons(-1, ART_L_PREV, -1, ART_L_NEXT, ART_L_BACK);
+    }
+    stats_draw(&s, &pen, stats_page, everything);
+}
+
+/* ------------------------------------------------------------- settings -- */
+/* One list with everything: yellow and blue move, green opens or changes, gray is only for "less". */
+enum { ROW_VOLUME, ROW_RADIO, ROW_OUT, ROW_ALARM, ROW_GAME, ROW_VOICE, ROW_LIGHTS, ROW_WHO, ROW_KNOWN, ROW_LANGUAGE, ROW_STATS, ROW_OFF, ROWS };
+#define ROWS_SEEN 5
+#define ROW_Y(k)  (34 + (k) * 29)
+static int row_at, row_top;              /* the chosen one, and the first on screen */
+
+static uint16_t row_value(int row, char *v, size_t size) {
+    static const char *const light[2][5] = { { "Tâm trạng", "Xanh", "Vàng", "Đỏ", "Tắt" }, { "Her mood", "Green", "Yellow", "Red", "Off" } };
+    static const uint16_t colour[5] = { WHITE, RGB(90, 220, 110), RGB(255, 210, 60), RGB(255, 90, 90), RGB(170, 150, 170) };
     const bool en = pet.english;
-    char s[16];
-    snprintf(s, sizeof s, "%02u:%02u", alarm_set.hour, alarm_set.min);
-    say_line(42, en ? "Alarm" : "Báo thức", accent());
-    say_line(63, alarm_set.on ? s : (en ? "Off" : "Tắt"), WHITE);
-    say_line(95, en ? "Game" : "Trò chơi", accent());
-    say_line(116, game_ready() ? (en ? "Ready" : "Sẵn sàng") : (en ? "None yet" : "Chưa có"), WHITE);
-    draw_light();
-    draw_buttons(ART_L_RADIO, ART_L_LIGHT, ART_L_ALARM, game_ready() ? ART_L_GAME : -1, ART_L_BACK);
+    const char *t = "";
+    switch (row) {
+    case ROW_VOLUME:
+        if (pet.muted || !pet.volume) t = en ? "Off" : "Tắt";
+        else { snprintf(v, size, "%u / 10", pet.volume); return WHITE; }
+        break;
+    case ROW_RADIO: t = radio_does > 0 && radio_does != 99 ? (en ? "On  >" : "Đang bật  >") : ">"; break;
+    case ROW_OUT:   t = pet.headphones ? (en ? "Headphones" : "Tai nghe") : en ? "Speaker" : "Loa"; break;
+    case ROW_ALARM:
+        if (alarm_set.on) { snprintf(v, size, "%02u:%02u  >", alarm_set.hour, alarm_set.min); return WHITE; }
+        t = en ? "Off  >" : "Tắt  >";
+        break;
+    case ROW_GAME:     t = game_ready() ? ">" : en ? "None yet" : "Chưa có"; break;
+    case ROW_VOICE:    snprintf(v, size, "%d / %d  >", rec_count(), REC_SLOTS); return WHITE;
+    case ROW_LIGHTS:
+        snprintf(v, size, "%s", en && pet.nugget && !pet.light ? "Its mood" : light[en][pet.light]);
+        return colour[pet.light];
+    case ROW_WHO:      t = !pet.nugget ? (en ? "Princess" : "Công chúa") : en ? "Gold nugget" : "Cục vàng"; break;
+    case ROW_KNOWN:    t = lessons == WHO_LESSONS ? (en ? "Learned  >" : "Đã nhớ  >") : en ? "None  >" : "Chưa có  >"; break;
+    case ROW_LANGUAGE: t = en ? "English" : "Tiếng Việt"; break;
+    case ROW_STATS:    t = ">"; break;
+    case ROW_OFF:      t = en ? "Hold red 6 s" : "Giữ đỏ 6 giây"; break;
+    }
+    snprintf(v, size, "%s", t);
+    return WHITE;
+}
+
+static void draw_row(int row) {
+    static const char *const name[2][ROWS] = {
+        { "Âm lượng", "Nghe đài", "Đài phát ra", "Báo thức", "Trò chơi", "Ghi âm", "Màu đèn", "Nhân vật", "Câu bí mật", "Ngôn ngữ", "Thông số máy", "Tắt máy" },
+        { "Volume", "Radio", "Radio sound", "Alarm", "Game", "Voice recorder", "Lights", "Character", "Secret sentence", "Language", "Device stats", "Switch off" } };
+    if (row < row_top || row >= row_top + ROWS_SEEN) return;
+    const int y = ROW_Y(row - row_top);
+    const bool chosen = row == row_at;
+    const uint16_t bg = chosen ? dim() : wall();
+    char v[40];
+    const uint16_t c = row_value(row, v, sizeof v);
+    const char *n = name[pet.english][row];
+    st7789_fill_rect(0, (uint16_t)y, 5, 28, chosen ? accent() : bg);
+    st7789_fill_rect(5, (uint16_t)y, 303, 28, bg);
+    put_text(14, y - 3, n, n + strlen(n), chosen ? WHITE : accent(), bg);
+    put_text(300 - (int)text_width(v, v + strlen(v)), y - 3, v, v + strlen(v), c, bg);
+}
+
+static void draw_address(void) {
+    st7789_fill_rect(0, 180, ST7789_W, 24, wall());
+    const char *from = web_address, *end = web_address + strlen(web_address);
+    if (text_width(from, end) > ST7789_W - 8 && !strncmp(from, "Wi-Fi ", 6)) from += 6;
+    put_text(((int)ST7789_W - (int)text_width(from, end)) / 2, 175, from, end, accent(), wall());
+}
+
+static void draw_row_buttons(void) {
+    int less = -1, act = ART_L_OPEN;
+    if (row_at == ROW_VOLUME) { less = ART_L_QUIET; act = ART_L_LOUD; }
+    else if (row_at == ROW_OUT || row_at == ROW_LIGHTS || row_at == ROW_WHO || row_at == ROW_LANGUAGE) act = ART_L_CHANGE;
+    else if (row_at == ROW_OFF || (row_at == ROW_GAME && !game_ready())) act = -1;
+    draw_buttons(less, ART_L_UP, act, ART_L_DOWN, ART_L_BACK);
+}
+
+static void draw_rows(void) {
+    for (int i = 0; i < ROWS_SEEN; i++) draw_row(row_top + i);
+    const int track = ROWS_SEEN * 29 - 1, h = track * ROWS_SEEN / ROWS;
+    st7789_fill_rect(312, ROW_Y(0), 4, (uint16_t)track, dim());
+    st7789_fill_rect(312, (uint16_t)(ROW_Y(0) + (track - h) * row_top / (ROWS - ROWS_SEEN)), 4, (uint16_t)h, accent());
+    draw_row_buttons();
+}
+
+static void draw_settings_screen(void) {
+    st7789_clear(wall());
+    const char *t = pet.english ? "Settings" : "Cài đặt";
+    put_text(14, 0, t, t + strlen(t), WHITE, wall());
+    draw_settings_battery();
+    draw_rows();
+    draw_address();
+}
+
+static void row_move(int by) {
+    const int was = row_at, top = row_top;
+    row_at = (row_at + by + ROWS) % ROWS;
+    if (row_at < row_top) row_top = row_at;
+    if (row_at >= row_top + ROWS_SEEN) row_top = row_at - ROWS_SEEN + 1;
+    if (!screen_ok) return;
+    if (top != row_top) draw_rows();
+    else { draw_row(was); draw_row(row_at); draw_row_buttons(); }
 }
 
 static void centre_line(int y, const char *s, uint16_t fg) {
@@ -1025,7 +1299,6 @@ static uint8_t  remote_buttons;          /* as if pressed here, red too */
 static bool     remote_play, remote_leave, alarm_told, state_due;
 static uint8_t  phone_pad;
 static uint32_t phone_pad_at;            /* 0: never */
-static bool     in_game;
 static bool     light_told;              /* a colour was just chosen on the phone */
 static uint32_t status_new;              /* when the lights last got another colour */
 
@@ -1055,6 +1328,15 @@ static void on_remote(const uint8_t *m) {
 
 /* What the phone page shows. Sent when it changes, and every two seconds. Only when the
  * wire is free: it then all fits the UART, so a main processor that is busy cannot hold us up. */
+/* For the meter on the main processor's side. */
+static void tell_beat(uint32_t now) {
+    static uint32_t at;
+    if (!music_on() || now - at < 40u || !(uart_get_hw(FWOG_LINK_UART)->fr & UART_UARTFR_TXFE_BITS)) return;
+    at = now;
+    const uint8_t out[2] = { MSG_BEAT, (uint8_t)music_loudness() };
+    fwog_link_uart_send_frame(out, sizeof out);
+}
+
 static void tell_state(void) {
     static uint8_t told[STATE_SIZE];
     static uint32_t told_at;
@@ -1064,7 +1346,8 @@ static void tell_state(void) {
     const uint8_t out[STATE_SIZE] = {
         MSG_STATE, remote_done, pet.full, pet.fun, pet.rest, pet.love,
         (uint8_t)((pet.asleep ? FLAG_ASLEEP : 0) | (game_ready() ? FLAG_GAME : 0) | (snooze_at ? FLAG_SNOOZE : 0) | (pet.nugget ? FLAG_NUGGET : 0)),
-        in_game ? SCREEN_GAME : (uint8_t)screen, alarm_set.on, alarm_set.hour, alarm_set.min, pet.light };
+        in_game ? SCREEN_GAME : (uint8_t)screen, alarm_set.on, alarm_set.hour, alarm_set.min, pet.light,
+        (uint8_t)((pet.muted ? 0 : pet.volume) | (pet.headphones ? 0x80 : 0)) };
     if (!state_due && now - told_at < 2000u && !memcmp(out, told, sizeof out)) return;
     state_due = false;
     told_at = now;
@@ -1090,9 +1373,15 @@ static bool from_main(const uint8_t *m, size_t length) {
         outside_tenths = (int16_t)(m[1] | m[2] << 8);
         outside_humidity = m[3];
         outside_at = to_ms_since_boot(get_absolute_time()) | 1u;
+    } else if (length == STATS_SIZE && m[0] == MSG_STATS) {
+        memcpy(main_stats, m, STATS_SIZE);
+        main_stats_at = to_ms_since_boot(get_absolute_time()) | 1u;
     } else if (length >= 5u && m[0] == MSG_SONG) on_song(m, length);
     else if (length >= 8u && m[0] == MSG_MUSIC) {
         if (!in_game && screen != ON_ALARM && screen != ON_VOICE) music_data(m, length, pet.muted ? 0 : pet.volume);
+    } else if (length == 2u && m[0] == MSG_BEAT) {
+        beat = m[1];
+        beat_at = to_ms_since_boot(get_absolute_time()) | 1u;
     } else if (length == 6u && m[0] == MSG_REMOTE) on_remote(m);
     else if (length == 2u && m[0] == MSG_PAD) {
         phone_pad = m[1];
@@ -1148,8 +1437,13 @@ static void draw_leds(uint32_t now) {
         if ((int32_t)(now - status_new) < 3000) level = t % 400u < 200u ? 200u : 0u;         /* just changed: quick flashes */
         else level = 40u + (t < 1500u ? t : 3000u - t) * 120u / 1500u;             /* then it breathes */
     }
-    for (unsigned i = 0; i < FWOG_LED_COUNT; i++)
+    const bool dances = (music_on() || radio_aside()) && !pet.asleep && screen != ON_ALARM && screen != ON_NOTE && screen != ON_LETTER && react != R_HUG;
+    const bool beats = dances && !(light && (int32_t)(now - status_new) < 3000);      /* with the radio, in whatever colour it is */
+    if (beats) glow_step(loudness_now(now));
+    for (unsigned i = 0; i < FWOG_LED_COUNT; i++) {
+        if (beats) level = glow_level(i);
         ws2812_set_color(i, (uint8_t)(c[0] * level / 200u), (uint8_t)(c[1] * level / 200u), (uint8_t)(c[2] * level / 200u));
+    }
     ws2812_process();
 }
 
@@ -1198,6 +1492,26 @@ static void talk_answer(uint32_t now) {
         SAY(SAY_NO, snd_no);
         return;
     }
+    if (!pet.nugget && lessons == WHO_LESSONS) {
+        const uint32_t from = time_us_32();
+        const who_say_t *const all[WHO_LESSONS] = { known_say(0), known_say(1), known_say(2), known_say(3) };
+        const float off = who_listen(&said_now, heard, n) ? who_differs(all, spread, &said_now) : 99.0f;
+        DIAG("[known] differs %d/100, spread %d/100, steps %u, %lu ms\n", (int)(off * 100.0f), (int)(spread * 100.0f), said_now.steps,
+             (unsigned long)((time_us_32() - from) / 1000u));
+        now = to_ms_since_boot(get_absolute_time());
+        if (off < WHO_SAME) {                                /* answers, instead of saying it back */
+            her_from = now | 1u;
+            talked = true;
+            pet_talk(&pet, earned_at && now - earned_at < 20000u);
+            earned_at = now;
+            start_react(R_HUG, 2200, now);
+            const uint32_t said = her_signal(0);             /* first the signal, then the real voice */
+            her_next = said ? (now + said + 250u) | 1u : 0u;
+            if (!said) say_random(SAY_LOVE);
+            if (said > react_ms) react_ms = said;
+            return;
+        }
+    }
     const uint32_t step = pet.nugget ? 358u : 294u;          /* 1.4 and 1.15, in 1/256ths */
     unsigned out = 0;
     for (uint32_t at = 0; (at >> 8) + 2u < n; at += step) {
@@ -1220,6 +1534,81 @@ static void talk_answer(uint32_t now) {
 static void talk_stop(void) {
     if (talk == TALK_SPEAK && audio_ok) i2s_audio_stop();
     talk = TALK_OFF;
+}
+
+/* --------------------------------------------------------- known voice -- */
+/* One sentence, said four times, teaches the gift a voice. Green starts and ends each. */
+static int      known_tell;              /* 0 how it works, 1 too short, 2 not kept, 3 sure to forget?, 4 other words */
+static uint32_t known_sure;
+
+static void draw_known(void) {
+    const bool en = pet.english, done = lessons == WHO_LESSONS, on = talk == TALK_LISTEN;
+    char s[60];
+    const char *t = s;
+    if (done) t = en ? "I know it by heart" : "Mình thuộc rồi";
+    else if (on) t = en ? "Listening..." : "Đang nghe...";
+    else if (known_tell == 1) t = en ? "Too short, once more" : "Ngắn quá, nói lại nhé";
+    else if (known_tell == 2) t = en ? "Could not save it" : "Chưa lưu được";
+    else if (known_tell == 4) t = en ? "Same sentence, please" : "Nói đúng câu đó nhé";
+    else snprintf(s, sizeof s, en ? "Time %d of %d" : "Lần %d / %d", lessons + 1, WHO_LESSONS);
+    centre_line(48, t, on ? RGB(255, 90, 100) : accent());
+    st7789_fill_rect(0, 84, ST7789_W, 110, wall());
+    radio_text(92, known_tell == 3 ? (en ? "Forget it? Press Delete again." : "Quên câu này? Bấm Xóa lần nữa.")
+                 : done ? (en ? "Hold Play and say it to hear a special voice." : "Giữ Chơi và nói câu đó để nghe giọng đặc biệt.")
+                 : lessons ? (en ? "Say the same sentence again, the same way." : "Nói lại đúng câu đó, giống như lần trước.")
+                           : (en ? "Pick a secret sentence of 2 to 3 seconds and say it 4 times." : "Chọn một câu bí mật dài 2 đến 3 giây rồi nói 4 lần."), WHITE, 3);
+    draw_buttons(lessons && !on ? ART_L_DELETE : -1, -1, done ? -1 : on ? ART_L_STOP : ART_L_RECORD, -1, ART_L_BACK);
+}
+
+static void draw_known_screen(void) {
+    st7789_clear(wall());
+    centre_line(8, pet.english ? "Secret sentence" : "Câu bí mật", accent());
+    draw_known();
+}
+
+static void known_end(void) {            /* one sentence is over */
+    unsigned n = heard_blocks * REC_BLOCK;
+    n = n > 960u ? n - 960u : 0u;                            /* the click of the button */
+    talk = TALK_OFF;
+    const uint32_t from = time_us_32();
+    known_tell = heard_loudest >= 120 && who_listen(&said_now, heard, n) ? 0 : 1;
+    const float off = known_tell || !lessons ? 0.0f : who_apart(known_say(0), &said_now);
+    if (off > WHO_ALIKE) known_tell = 4;
+    if (!known_tell && !known_store(lessons, &said_now)) known_tell = 2;
+    known_ready();
+    DIAG("[known] lesson %d, %u samples, loudest %d, steps %u, off %d/100, told %d, spread %d/100, %lu ms\n", lessons, n, heard_loudest,
+         said_now.steps, (int)(off * 100.0f), known_tell, (int)(spread * 100.0f), (unsigned long)((time_us_32() - from) / 1000u));
+    if (lessons == WHO_LESSONS) SAY(SAY_HELLO, snd_hello);
+}
+
+static void known_step(uint8_t pressed, uint32_t now) {
+    const bool green = pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN);
+    if (talk == TALK_LISTEN) {
+        static int16_t block[REC_BLOCK];
+        if (heard_blocks < TALK_BLOCKS && mic_block(block, now)) {
+            rec_tidy(block, heard_blocks == 0);
+            if (rec_loudness() > heard_loudest) heard_loudest = rec_loudness();
+            memcpy(heard + heard_blocks++ * REC_BLOCK, block, sizeof block);
+        }
+        if (green || heard_blocks >= TALK_BLOCKS) { known_end(); if (screen_ok) draw_known(); }
+        return;
+    }
+    if (known_tell == 3 && now - known_sure > 3000u) { known_tell = 0; if (screen_ok) draw_known(); }
+    if (green && mic_ok && lessons < WHO_LESSONS) {
+        talk_begin(now);
+        known_tell = 0;
+        if (screen_ok) draw_known();
+    } else if ((pressed & FWOG_BTN_BIT(FWOG_BTN_GRAY)) && lessons) {
+        if (known_tell != 3) { known_tell = 3; known_sure = now; }
+        else {
+            if (audio_ok) i2s_audio_stop();
+            known_forget();
+            known_ready();
+            known_tell = 0;
+            her_from = 0;
+        }
+        if (screen_ok) draw_known();
+    }
 }
 
 /* --------------------------------------------------------------- program -- */
@@ -1256,6 +1645,7 @@ static uint8_t usb_buttons(void) {
     if (clock_input(c)) return 0;
     if (c == 'A' || c == 'B' || c == 'W' || c == 'X' || c == 'N') status_heard((char)c);
     if (c == 't') usb_talk = !usb_talk;
+    if (c == 'L') learn_tell();
     if (c == 2 && !rec_active() && talk == TALK_OFF) {       /* load_game.py */
         music_stop();
         if (audio_ok) i2s_audio_stop();
@@ -1288,6 +1678,7 @@ static bool link_poll(void) {            /* true when the web address changed */
     }
     if (link_up) {
         tell_state();
+        tell_beat(to_ms_since_boot(get_absolute_time()));
         music_poll(to_ms_since_boot(get_absolute_time()));
         radio_poll(to_ms_since_boot(get_absolute_time()));
     }
@@ -1347,7 +1738,7 @@ static void ring_sound(void) {
     case 2: PLAY(ring_3); break;
     case 3: PLAY(ring_4); break;
     case 4:
-        if (!pet.nugget && voice_count[SAY_ALARM]) SAY(SAY_ALARM, snd_hello);      /* a real "wake up" */
+        if (!pet.nugget) SAY(SAY_ALARM, snd_hello);      /* a real "wake up" */
         else SAY(SAY_HELLO, snd_hello);
         break;
     default: say_random(SAY_PLAY); break;
@@ -1375,10 +1766,50 @@ static bool game_background(int *phone) {        /* true: leave the game */
     const uint32_t now = to_ms_since_boot(get_absolute_time());
     (void)link_poll();
     if (now - looked_at >= 1000u) { looked_at = now; read_clock(); alarm_look(now); }
+    static uint32_t measured_at;
+    if (now - measured_at >= 15000u) { measured_at = now; read_battery(); }
     if (alarm_from_phone()) alarm_unsaved = true;
     if (phone_pad_at && (int32_t)(now - phone_pad_at) < 200) *phone = phone_pad;
     else if (phone_pad_at && (int32_t)(now - phone_pad_at) < 10000) *phone = 0;          /* no tilting between two presses */
-    return ring_now || remote_leave;
+    return ring_now || remote_leave || battery_dead;
+}
+
+static void middle(int y, const char *s, uint16_t fg) {
+    const char *const end = s + strlen(s);
+    put_text(((int)ST7789_W - (int)text_width(s, end)) / 2, y, s, end, fg, RGB(60, 8, 20));
+}
+/* An empty battery outline, and what to do about it. */
+static void draw_low(bool leaving) {
+    const bool en = pet.english;
+    if (!screen_ok) return;
+    st7789_clear(RGB(60, 8, 20));
+    st7789_fill_rect(120, 34, 72, 40, WHITE);
+    st7789_fill_rect(192, 46, 8, 16, WHITE);
+    st7789_fill_rect(124, 38, 64, 32, RGB(60, 8, 20));
+    st7789_fill_rect(128, 42, 8, 24, RGB(255, 70, 60));
+    middle(98, en ? "The battery is almost empty" : "Sắp hết pin rồi", WHITE);
+    middle(130, leaving ? (en ? "Everything is saved" : "Đã lưu hết rồi nhé") : en ? "Please charge me" : "Cắm sạc giúp nhé", WHITE);
+    if (leaving) middle(162, en ? "Switching off now" : "Đang tắt máy", RGB(255, 170, 205));
+    else put(ART_L_CLOSE, 10, 206, RGB(255, 170, 205), RGB(60, 8, 20));
+}
+
+/* Like the maker's own firmware, the gift does not run its battery below 3 V. */
+static bool switch_off_empty(void) {
+    music_stop();
+    voice_stop();
+    talk_stop();
+    if (audio_ok) i2s_audio_stop();
+    for (unsigned i = 0; leds_ok && i < FWOG_LED_COUNT; i++) ws2812_set_color(i, 0, 0, 0);
+    if (leds_ok) ws2812_process();
+    const bool saved = save_store(&pet, &alarm_set);
+    learn_empty();
+    DIAG("[battery] empty at %d mV, saved %d, switching off\n", cell_mv, saved);
+    draw_low(true);
+    sleep_ms(4000);
+    read_battery();                      /* somebody may have plugged it in */
+    if (battery_dead) { (void)fwog_ship_enter(); sleep_ms(1000); }
+    battery_dead = false;                /* still here: it tries again if the battery stays empty */
+    return saved;
 }
 
 /* Everything else waits while a game is played, and she does not get hungry. */
@@ -1408,17 +1839,24 @@ int main(void) {
     lis3dh_init();
     motion_ok = lis3dh_configure(LIS3DH_RANGE_4G);
     rec_init();
+    _Static_assert(sizeof pcm >= WHO_ROOM, "the voice match works in it");
+    who_room = pcm;                                  /* nothing plays while it listens */
+    known_ready();
+    learn_init();
     night = pet.asleep;
+    read_clock();
     if (screen_ok) draw_welcome();
-    SAY(SAY_HELLO, snd_hello);
+    jingle();
 
     pet_t saved = pet, shown = pet;
     alarm_t alarm_saved = alarm_set;
     uint32_t start = to_ms_since_boot(get_absolute_time());
-    uint32_t second_at = start, frame_at = start, led_at = start, saved_at = start, press_at = start, needy_at = start;
+    press_at = start;
+    uint32_t second_at = start, frame_at = start, led_at = start, saved_at = start, needy_at = start;
     uint32_t seconds = 0, red_at = 0, saves = 0;
     bool red_armed = false, save_now = false;
     int light = -1, shown_battery = -1;
+    uint32_t low_at = 0;
     bool shown_charging = false;
     uint32_t battery_at = start - 3000u;             /* first reading after two seconds */
 
@@ -1428,11 +1866,15 @@ int main(void) {
     while (true) {
         if (music_on() && (screen == ON_VOICE || screen == ON_ALARM || talk != TALK_OFF || rec_active())) music_stop();
         if (link_poll() && screen == ON_SETTINGS && screen_ok) draw_address();
+        stats_spent(SPENT_MESSAGES, time_us_32());
         const uint32_t now = to_ms_since_boot(get_absolute_time());
         const fwog_power_t power = fwog_power_poll(now);     /* also switches the board off */
         const uint8_t usb = usb_buttons();
         uint8_t pressed = power.buttons.pressed | usb;
+        stats_spent(SPENT_REST, time_us_32());
         i2s_audio_process();
+        stats_spent(SPENT_SOUND, time_us_32());
+        const bool stats_new = stats_second();
 
         /* Red acts on a short tap, because holding it switches the board off. */
         const uint8_t RED = FWOG_BTN_BIT(FWOG_BTN_RED);
@@ -1453,6 +1895,13 @@ int main(void) {
         red_tap = red_tap || (remote_buttons & RED);
         remote_buttons = 0;
         if (pressed || red_tap || talk != TALK_OFF) press_at = now;
+        if (screen == ON_PET && pressed && her_code(pressed, now)) {     /* her own voice goes away at once */
+            her_from = 0;
+            pressed = 0;
+            start_react(R_WAKE, 900, now);
+            her_next = 0;
+            if (!her_signal(1)) SAY(SAY_HELLO, snd_hello);               /* so it can be heard that it did */
+        }
         if (pressed || red_tap)
             DIAG("[button] board %02x usb %02x red %d screen %d mic %d room %d recordings %d\n",
                  power.buttons.pressed, usb, red_tap, screen, mic_ok, rec_room(), rec_count());
@@ -1475,8 +1924,30 @@ int main(void) {
         }
         if (!rec_active() && talk != TALK_LISTEN && now - battery_at >= 5000u) { battery_at = now; read_battery(); }
         if (react != R_NONE && now - react_at >= react_ms) react = R_NONE;
+        if (her_next && (int32_t)(now - her_next) >= 0) {
+            her_next = 0;
+            if (screen == ON_PET && talk == TALK_OFF && !pet.asleep) { start_react(R_HUG, 2200, now); const uint32_t said = say_random(SAY_LOVE); if (said > react_ms) react_ms = said; }
+        }
 
         bool redraw = false;
+        if (battery_dead && !rec_active()) {
+            if (switch_off_empty()) { saved = pet; alarm_saved = alarm_set; saves++; }
+            screen = ON_PET;
+            redraw = true;
+            light = -1;
+            press_at = to_ms_since_boot(get_absolute_time());
+            pressed = 0;
+            red_tap = false;
+        }
+        if (battery_low && !battery_told && react == R_NONE && talk == TALK_OFF && (screen == ON_PET || screen == ON_SETTINGS || screen == ON_RADIO)) {
+            battery_told = true;
+            save_now = true;
+            screen = ON_LOW;
+            low_at = now;
+            pressed = 0;
+            red_tap = false;
+            draw_low(false);
+        }
         static unsigned letter_next;
         if (ring_now) {
             save_now = true;
@@ -1498,11 +1969,12 @@ int main(void) {
             alarm_unsaved = false;
             save_now = true;
             if (screen == ON_ALARM_SET && screen_ok) draw_alarm_set();
+            if (screen == ON_SETTINGS && screen_ok) draw_row(ROW_ALARM);
         }
         if (light_told) {
             light_told = false;
             save_now = true;
-            if (screen == ON_EXTRA && screen_ok) draw_light();
+            if (screen == ON_SETTINGS && screen_ok) draw_row(ROW_LIGHTS);
         }
         if ((remote_pet || remote_play) && screen != ON_ALARM && screen != ON_LETTER && screen != ON_NOTE) {
             voice_stop();
@@ -1522,10 +1994,11 @@ int main(void) {
         remote_play = false;
         switch (screen) {
         case ON_WELCOME:
-            if (pressed || red_tap || now - start >= 3500u) { screen = ON_PET; redraw = true; }
+            if (!opening_said && now - start >= JINGLE_MS + 60u) { opening_said = true; SAY(SAY_HELLO, snd_hello); }
+            if (pressed || red_tap || now - start >= OPENING_MS) { screen = ON_PET; redraw = true; }
             break;
         case ON_PET: {
-            if (red_tap) { talk_stop(); screen = ON_SETTINGS; redraw = true; break; }
+            if (red_tap) { talk_stop(); screen = ON_SETTINGS; row_at = row_top = 0; redraw = true; break; }
             if (talk == TALK_OFF && want_talk && mic_ok && !pet.asleep) { blue_armed = false; talk_begin(now); }
             if (talk == TALK_LISTEN) {
                 talk_listen(now);
@@ -1582,75 +2055,87 @@ int main(void) {
         }
         case ON_SETTINGS: {
             const pet_t was = pet;
+            const uint8_t GREEN = FWOG_BTN_BIT(FWOG_BTN_GREEN);
             if (red_tap) { screen = ON_PET; redraw = true; save_now = true; break; }
-            if (pressed & FWOG_BTN_BIT(FWOG_BTN_GRAY)) {
-                screen = ON_MORE;
-                if (screen_ok) draw_more_screen();
+            if (radio_new) { radio_new = false; if (screen_ok) draw_row(ROW_RADIO); }
+            if (pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW)) { row_move(-1); break; }
+            if (pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE))   { row_move(1); break; }
+            if (row_at == ROW_VOLUME) {
+                if (pressed & FWOG_BTN_BIT(FWOG_BTN_GRAY)) { if (pet.muted) pet.volume = 0; else if (pet.volume > 0) pet.volume--; pet.muted = 0; }
+                if (pressed & GREEN)                       { pet.muted = 0; if (pet.volume < 10) pet.volume++; }
+                if (was.volume != pet.volume || was.muted != pet.muted) {
+                    if (screen_ok) draw_row(ROW_VOLUME);
+                    if (audio_ok && pet.volume == 0) i2s_audio_stop();
+                    PLAY(snd_beep);
+                }
                 break;
             }
-            if ((pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW))) { pet.muted = 0; if (pet.volume > 0) pet.volume--; }
-            if ((pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE)))   { pet.muted = 0; if (pet.volume < 10) pet.volume++; }
-            if (was.volume != pet.volume || was.muted != pet.muted) {
-                if (screen_ok) draw_volume();
-                if (audio_ok && (pet.muted || pet.volume == 0)) i2s_audio_stop();
-                PLAY(snd_beep);
-            }
-            if (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN)) {
+            if (!(pressed & GREEN)) break;
+            switch (row_at) {
+            case ROW_RADIO: screen = ON_RADIO;     radio_new = false; save_now = true; if (screen_ok) draw_radio_screen(); break;
+            case ROW_OUT:
+                pet.headphones = !pet.headphones;
+                state_due = save_now = true;
+                if (screen_ok) draw_row(ROW_OUT);
+                break;
+            case ROW_ALARM: screen = ON_ALARM_SET; save_now = true; if (screen_ok) draw_alarm_set_screen(); break;
+            case ROW_KNOWN: screen = ON_KNOWN;     save_now = true; known_tell = 0; if (audio_ok) i2s_audio_stop(); if (screen_ok) draw_known_screen(); break;
+            case ROW_STATS: screen = ON_STATS;     save_now = true; stats_page = 0; if (screen_ok) draw_stats(true); break;
+            case ROW_GAME:
+                if (!game_ready()) break;
+                play_game();
+                second_at = press_at = to_ms_since_boot(get_absolute_time());
+                light = -1;
+                redraw = true;
+                break;
+            case ROW_VOICE:
                 if (audio_ok) i2s_audio_stop();
                 screen = ON_VOICE;
                 save_now = true;
                 sure_at = 0;
                 voice = rec_count() ? rec_count() - 1 : 0;
                 if (screen_ok) draw_voice_screen();
-            }
-            break;
-        }
-        case ON_MORE: {
-            const pet_t was = pet;
-            if (red_tap) { screen = ON_SETTINGS; redraw = true; save_now = true; break; }
-            if (pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE)) {
-                screen = ON_EXTRA;
-                if (screen_ok) draw_extra_screen();
                 break;
-            }
-            if (pressed & FWOG_BTN_BIT(FWOG_BTN_GRAY))   pet.nugget = !pet.nugget;
-            if (pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW)) pet.english = !pet.english;
-            if (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN))  pet.muted = !pet.muted;
-            if (memcmp(&was, &pet, sizeof pet) != 0) {
-                if (screen_ok) draw_more_screen();
-                if (audio_ok && pet.muted) i2s_audio_stop();
-                if (was.nugget != pet.nugget) SAY(SAY_HELLO, snd_hello);          /* says hello in its own voice */
-                else PLAY(snd_beep);
+            case ROW_LIGHTS:
+                pet.light = (pet.light + 1u) % (sizeof LIGHTS - 1u);
+                status_new = now;
+                save_now = true;
+                if (screen_ok) draw_row(ROW_LIGHTS);
+                break;
+            case ROW_WHO:
+                pet.nugget = !pet.nugget;
+                redraw = true;
+                SAY(SAY_HELLO, snd_hello);                    /* says hello in its own voice */
+                break;
+            case ROW_LANGUAGE:
+                pet.english = !pet.english;
+                redraw = true;
+                PLAY(snd_beep);
+                break;
             }
             break;
         }
         case ON_RADIO:
-            if (red_tap) { screen = ON_EXTRA; if (screen_ok) draw_extra_screen(); break; }
+            if (red_tap) { screen = ON_SETTINGS; redraw = true; break; }
             if (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN)) radio_press(radio_does > 0 && radio_does != 99 ? TUNE_OFF : TUNE_ON, now);
             else if (pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE)) radio_press(TUNE_NEXT, now);
             else if (pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW)) radio_press(TUNE_PREVIOUS, now);
+            else if (pressed & FWOG_BTN_BIT(FWOG_BTN_GRAY)) radio_press(TUNE_RANDOM, now);
             if (radio_new && screen_ok) draw_radio();
             radio_new = false;
             break;
-        case ON_EXTRA:
-            if (red_tap) { screen = ON_MORE; if (screen_ok) draw_more_screen(); break; }
-            if (pressed & FWOG_BTN_BIT(FWOG_BTN_GRAY)) { screen = ON_RADIO; radio_new = false; if (screen_ok) draw_radio_screen(); break; }
-            if ((pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE)) && game_ready()) {
-                play_game();
-                const uint32_t then = to_ms_since_boot(get_absolute_time());
-                second_at = press_at = then;
-                light = -1;
-                if (screen_ok) draw_extra_screen();
-            } else if (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN)) {
-                screen = ON_ALARM_SET;
-                if (screen_ok) draw_alarm_set_screen();
-            } else if (pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW)) {
-                pet.light = (pet.light + 1u) % (sizeof LIGHTS - 1u);
-                status_new = now;
-                save_now = true;
-                if (screen_ok) draw_light();
-            }
+        case ON_KNOWN:
+            if (red_tap) { talk_stop(); screen = ON_SETTINGS; redraw = true; break; }
+            known_step(pressed, now);
             break;
+        case ON_STATS: {
+            if (red_tap) { screen = ON_SETTINGS; redraw = true; break; }
+            const int was = stats_page;
+            if (pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE)) stats_page = (stats_page + 1) % STATS_PAGES;
+            else if (pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW)) stats_page = (stats_page + STATS_PAGES - 1) % STATS_PAGES;
+            if (screen_ok && (was != stats_page || stats_new)) draw_stats(was != stats_page);
+            break;
+        }
         case ON_ALARM_SET: {
             const uint8_t GRAY = FWOG_BTN_BIT(FWOG_BTN_GRAY), YELLOW = FWOG_BTN_BIT(FWOG_BTN_YELLOW);
             static uint32_t again_at;
@@ -1661,7 +2146,7 @@ int main(void) {
                 again_at = now + 120u;
                 press_at = now;
             }
-            if (red_tap) { screen = ON_EXTRA; save_now = true; if (screen_ok) draw_extra_screen(); break; }
+            if (red_tap) { screen = ON_SETTINGS; redraw = save_now = true; break; }
             if (pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE)) { ring_begin(now, true); break; }
             if (step) { alarm_step(&alarm_set, (step & GRAY) != 0, (step & YELLOW) != 0); alarm_set.on = 1; }
             if (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN)) { alarm_set.on = !alarm_set.on; PLAY(snd_beep); }
@@ -1743,17 +2228,22 @@ int main(void) {
             screen = ON_PET;
             redraw = true;
             break;
+        case ON_LOW:
+            if (pressed || red_tap || now - low_at >= 10000u) { screen = ON_PET; redraw = true; }
+            break;
         case ON_NOTE:
             if (pressed || red_tap) { screen = ON_PET; redraw = true; }
             break;
         }
 
+        stats_spent(screen == ON_STATS ? SPENT_DRAWING : SPENT_REST, time_us_32());
         if (screen_ok) {
             if (redraw) {
                 night = pet.asleep;
                 if (screen == ON_PET) draw_pet_screen(); else draw_settings_screen();
                 shown = pet;
             }
+            if (screen == ON_WELCOME && now - frame_at >= 40u) { frame_at = now; draw_opening(now); }
             if (screen == ON_ALARM && now - frame_at >= 40u) { frame_at = now; draw_scene(now); }
             if (screen == ON_PET && talk != TALK_LISTEN && now - frame_at >= 40u) {
                 frame_at = now;
@@ -1772,10 +2262,12 @@ int main(void) {
             if (want != light) board_backlight((uint8_t)(light = want));
         }
 
+        stats_spent(SPENT_DRAWING, time_us_32());
+
         /* The switch-off countdown borrows the LEDs while red is held. */
         if (leds_ok && !power.armed && now - led_at >= 20u) {
             led_at = now;
-            draw_leds(now);
+            if (screen == ON_WELCOME) opening_leds(now); else draw_leds(now);
         }
 
         /* Save once a minute, after settings and notes, and just before switching off. */
@@ -1783,6 +2275,7 @@ int main(void) {
         if (leaving && screen == ON_VOICE) voice_stop();
         if (leaving) talk_stop();
         if (leaving && audio_ok) i2s_audio_stop();
+        if (leaving && !rec_active()) learn_save();
         if (!rec_active() && talk == TALK_OFF && (memcmp(&saved, &pet, sizeof pet) != 0 || memcmp(&alarm_saved, &alarm_set, sizeof alarm_set) != 0) && (save_now || leaving || now - saved_at >= 60000u) &&
             (!audio_ok || i2s_audio_is_idle())) {
             save_now = false;
@@ -1790,6 +2283,8 @@ int main(void) {
             if (save_store(&pet, &alarm_set)) { saved = pet; alarm_saved = alarm_set; saves++; }
             else DIAG("[nuggetpet] save failed\n");
         }
+        stats_spent(SPENT_REST, time_us_32());
         sleep_ms(2);
+        stats_spent(SPENT_IDLE, time_us_32());
     }
 }

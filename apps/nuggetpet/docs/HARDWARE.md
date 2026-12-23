@@ -52,7 +52,9 @@ This is the FREE-WILi OG and its Wi-Fi module as this app uses them. We didn't d
 
 ## Other Orca modules
 
-- **Maestro** (debug board) and **Jambu** (sockets for LED strips) are not used by this app.
+- **Maestro** (debug board): its five output lights show the music while the radio plays, the hearts otherwise, and run back and forth with the alarm.
+- **Headphones:** any I2S sound board. Data goes to GPIO 13, bit clock to 14, left/right clock to 15, with no master clock. `TONE` on the main USB port plays a test tone. We haven't listened to it with a real sound board yet.
+- **Jambu** (sockets for LED strips) is not used by this app.
 - Jambu uses the same connector as the Bottlenose, so only one fits at a time.
 
 ## Two hardware surprises
@@ -64,5 +66,5 @@ This is the FREE-WILi OG and its Wi-Fi module as this app uses them. We didn't d
 ## What it can't do
 
 - **FM radio:** the CC1101 radios don't cover 88–108 MHz. "Radio" here means internet radio.
-- **Bluetooth headphones and USB sound:** not supported.
+- **Bluetooth headphones and USB sound:** not supported. The USB-C socket carries no sound, so a USB-C to AUX cable stays silent.
 - **5 GHz Wi-Fi:** the module is 2.4 GHz only.
