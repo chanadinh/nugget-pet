@@ -27,6 +27,14 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
 
+## New in version 0.5
+
+![Sick, a star, and back after a day away](../apps/nuggetpet/pictures/life.png)
+
+- **It lives and dies, like a real virtual pet.** Left alone for about a day, it gets sick. Feed it and hug it to make it better. After another day without help it becomes a star, and Hug starts a new life. One visit a day keeps it well.
+- **It can't die while the board is off.** It's a bit hungry when you come back, and after about a day away it says it missed you.
+- **Calmer needs.** From full, it takes about five hours to get hungry. Before, it was less than half an hour.
+
 ## New in version 0.4
 
 - **The clock sets itself**, from a phone that opens the page or from the internet, daylight saving included. Before, switching the board fully off could lose the time until a computer set it again.
@@ -55,7 +63,7 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ## What it does
 
-- **A pet with feelings.** It gets hungry, bored and sleepy. Feed it, hug it, play with it. Tilt the board and it slides; shake it and it gets dizzy.
+- **A pet with feelings.** It gets hungry, bored and sleepy, and sick if nobody comes. Feed it, hug it, play with it. Tilt the board and it slides; shake it and it gets dizzy.
 - **Internet radio.** Thirty stations, from lofi and K-pop to Vietnamese ballads and Christmas songs. The pet sings, and the song name scrolls underneath.
 - **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
 - **Game Boy.** Load a game you own, and use the phone as the controller.
@@ -131,7 +139,7 @@ No voice clips are included, so the pets chirp. The clips you add, and the code 
 
 ## Good to know
 
-- It's a hobby project, tried on one board. The newest parts have had the least use: the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
+- It's a hobby project, tried on one board. The newest parts have had the least use: getting sick and dying, the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
 - No games are included. Use only games you own.
 - The stations belong to their broadcasters, and their addresses can change.
 

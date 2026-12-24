@@ -13,8 +13,8 @@
 #define SAVE_OFFSET      (PICO_FLASH_SIZE_BYTES - 2u * FLASH_SECTOR_SIZE)
 #define MAGIC            0x43444731u        /* "CDG1" */
 
-/* The alarm came later and has its own check, so older saves still load and older versions can read these. */
-typedef struct { uint32_t magic, seq; pet_t pet; uint32_t crc; alarm_t alarm; uint32_t alarm_crc; } record_t;
+/* The alarm, `seen` (with its opposite) and the life came later and have their own checks, so older saves still load and older versions can read these. */
+typedef struct { uint32_t magic, seq; pet_t pet; uint32_t crc; alarm_t alarm; uint32_t alarm_crc; uint32_t seen, seen_not; life_t life; uint32_t life_crc; } record_t;
 _Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE, "record must fit one page");
 
 extern char __flash_binary_end;
@@ -27,6 +27,7 @@ static uint32_t record_crc(const record_t *r) {
     return fwog_crc32((const uint8_t *)r, offsetof(record_t, crc));
 }
 
+static uint32_t life_crc(const life_t *l) { return fwog_crc32((const uint8_t *)l, sizeof *l) ^ MAGIC; }
 static uint32_t alarm_crc(const alarm_t *a) { return fwog_crc32((const uint8_t *)a, sizeof *a) ^ MAGIC; }
 
 static bool read_page(unsigned page, record_t *r) {
@@ -52,15 +53,17 @@ static int newest(record_t *best) {
     return found;
 }
 
-bool save_load(pet_t *out, alarm_t *alarm) {
+bool save_load(pet_t *out, alarm_t *alarm, uint32_t *seen, life_t *life) {
     record_t r;
     if (newest(&r) < 0) return false;
     *out = r.pet;
     if (r.alarm_crc == alarm_crc(&r.alarm) && alarm_valid(&r.alarm)) *alarm = r.alarm;
+    if (r.life_crc == life_crc(&r.life) && life_valid(&r.life)) *life = r.life;
+    *seen = r.seen_not == ~r.seen ? r.seen : 0;
     return true;
 }
 
-bool save_store(const pet_t *p, const alarm_t *alarm) {
+bool save_store(const pet_t *p, const alarm_t *alarm, uint32_t seen, const life_t *life) {
     static union { record_t r; uint8_t bytes[FLASH_PAGE_SIZE]; } page;   /* must be in RAM */
     if ((uintptr_t)&__flash_binary_end > XIP_BASE + SAVE_OFFSET) return false;
 
@@ -79,6 +82,10 @@ bool save_store(const pet_t *p, const alarm_t *alarm) {
     page.r.crc = record_crc(&page.r);
     page.r.alarm = *alarm;
     page.r.alarm_crc = alarm_crc(alarm);
+    page.r.life = *life;
+    page.r.life_crc = life_crc(life);
+    page.r.seen = seen;
+    page.r.seen_not = ~seen;
 
     st7789_dma_wait();
     const uint32_t irq = save_and_disable_interrupts();

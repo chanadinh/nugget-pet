@@ -5,6 +5,10 @@ static void add(uint8_t *v, int by, int top) {
     *v = (uint8_t)(n < 0 ? 0 : n > top ? top : n);
 }
 
+/* Food and fun stop falling when there is little left; life_minute() takes it from there. */
+#define LITTLE 10
+static void need(uint8_t *v) { if (*v > LITTLE) (*v)--; }
+
 void pet_new(pet_t *p) {
     *p = (pet_t){ .full = 60, .fun = 70, .rest = 90, .love = 0, .volume = 3 };
 }
@@ -17,15 +21,26 @@ bool pet_valid(const pet_t *p) {
 void pet_second(pet_t *p, uint32_t s) {
     if (p->asleep) {
         if (s % 3u == 0) add(&p->rest, 1, 100);
-        if (s % 60u == 0) add(&p->full, -1, 100);
+        if (s % 600u == 0) need(&p->full);
         if (p->rest >= 100) p->asleep = 0;                /* wakes up by itself */
         return;
     }
-    if (s % 20u == 0) add(&p->full, -1, 100);
-    if (s % 16u == 0) add(&p->fun, -1, 100);
-    if (s % 30u == 0) add(&p->rest, -1, 100);
-    if (s % 60u == 0 && pet_mood(p) == MOOD_HAPPY) add(&p->love, 1, PET_LOVE_FULL);
+    /* From full to hungry in about five hours, to bored in four, to sleepy in nine. */
+    if (s % 240u == 0) need(&p->full);
+    if (s % 200u == 0) need(&p->fun);
+    if (s % 400u == 0) add(&p->rest, -1, 100);
+    if (s % 300u == 0 && pet_mood(p) == MOOD_HAPPY) add(&p->love, 1, PET_LOVE_FULL);
     if (p->rest == 0) p->asleep = 1;
+}
+
+static uint8_t fell(uint8_t v, uint32_t by) { return v <= PET_AWAY_LEAST ? v : by >= (uint32_t)(v - PET_AWAY_LEAST) ? PET_AWAY_LEAST : (uint8_t)(v - by); }
+
+bool pet_away(pet_t *p, uint32_t minutes) {
+    p->full = fell(p->full, minutes / 8u);
+    p->fun = fell(p->fun, minutes / 8u);
+    add(&p->rest, minutes >= 600u ? 100 : (int)(minutes / 6u), 100);        /* it slept */
+    if (minutes >= 60u) p->asleep = 0;
+    return minutes >= PET_MISSED;
 }
 
 mood_t pet_mood(const pet_t *p) {
@@ -84,4 +99,52 @@ int pet_take_note(pet_t *p) {
     p->next_note = (uint8_t)((note + 1) % PET_NOTES);
     p->love = 0;
     return note;
+}
+
+bool life_valid(const life_t *l) {
+    return l->sick <= 1 && l->dead <= 1 && l->empty <= LIFE_EMPTY && l->ill <= LIFE_ILL && l->spare == 0;
+}
+
+static void fall_ill(life_t *l) { l->sick = 1; l->empty = l->ill = 0; l->cared = 0; }
+
+life_event_t life_minute(life_t *l, pet_t *p) {
+    if (l->dead || p->asleep) return LIFE_SAME;
+    if (l->sick) {
+        if (++l->ill < LIFE_ILL) return LIFE_SAME;
+        l->dead = 1;
+        l->sick = 0;
+        l->ill = 0;
+        return LIFE_DIED;
+    }
+    if (p->full > LITTLE && p->fun > LITTLE) { l->empty = 0; return LIFE_SAME; }
+    if (++l->empty < LIFE_EMPTY) return LIFE_SAME;
+    fall_ill(l);
+    return LIFE_SICK;
+}
+
+void life_away(life_t *l, uint32_t minutes) {
+    if (!l->dead && !l->sick && minutes >= LIFE_AWAY) fall_ill(l);
+}
+
+bool life_care(life_t *l, const pet_t *p, result_t did) {
+    if (did == DID_EAT || did == DID_HUG || did == DID_PLAY) l->empty = 0;
+    if (!l->sick || (did != DID_EAT && did != DID_HUG)) return false;
+    if (l->cared < LIFE_CARE) l->cared++;
+    if (l->cared < LIFE_CARE || p->full < 30 || p->fun < 30) return false;
+    l->sick = 0;
+    l->ill = 0;
+    return true;
+}
+
+void life_again(life_t *l, pet_t *p, uint32_t born) {
+    const pet_t was = *p;
+    pet_new(p);
+    p->volume = was.volume;
+    p->muted = was.muted;
+    p->nugget = was.nugget;
+    p->english = was.english;
+    p->light = was.light;
+    p->headphones = was.headphones;
+    p->next_note = was.next_note;
+    *l = (life_t){ .born = born };
 }

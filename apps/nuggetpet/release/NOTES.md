@@ -1,7 +1,7 @@
 > [!NOTE]
-> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks, and setting the clock or the city from a phone. Back your board up first.
+> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: getting sick, dying and starting again (tested in a simulator), the learned battery run, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks, and setting the clock or the city from a phone. Back your board up first.
 
-**New:** the clock sets itself from a phone or the internet, and the weather for your city appears on the screen. Update the Wi-Fi module's files too: both need them.
+**New:** the pet can get sick and die, and Hug starts a new one. Its needs run down over hours, not minutes. It can't die while the board is off, and it says it missed you after about a day. Your pet carries over from older versions. Update the Wi-Fi module's `page.html` too, so the phone page can show when it's sick.
 
 Ready-made, no build tools needed. No recorded voices are included: the pets chirp.
 

@@ -23,7 +23,7 @@ One list: volume, radio, where the radio plays (speaker or headphones), alarm, g
 
 ## Looking after the pet
 
-- **Food**, **Fun** and **Rest** slowly run down: a point every 20, 16 and 30 seconds.
+- **Food**, **Fun** and **Rest** slowly run down. From full, it's bored after about 4 hours, hungry after 5 and sleepy after 9. Food and fun stop at 10. Games pause it.
 - Below 30 food it gets hungry, below 30 fun it sulks, below 20 rest it gets sleepy. At 0 rest it falls asleep.
 - Asleep, it gains a point of rest every 3 seconds and wakes when full. Any care wakes it early.
 - Care fills the **five hearts**. When they're full, a note opens and the hearts start again. There are four notes, in turn.
@@ -31,6 +31,18 @@ One list: volume, radio, where the radio plays (speaker or headphones), alarm, g
 - **Hold blue and talk** for up to 5 seconds: it repeats you in a squeakier voice. Nothing is saved.
 
 It remembers everything when switched off.
+
+### Getting sick, dying and starting again
+
+- **Sick:** after 24 hours without care while food or fun is at its lowest. That's about 29 hours for a pet that was full.
+- **Better:** four feeds or hugs, once food and fun are both at 30 or more. It's too weak to play.
+- **A star:** after 24 more hours of being sick. The screen shows how many days you had together. Press green (**Hug**) to start a new pet.
+- A new pet starts with no love. The settings, alarm, Wi-Fi, recordings and the place in the love notes stay.
+- Only time when the board is **on and the pet is awake** counts. Switched off for 3 days or more, it comes back sick, but never as a star.
+
+**While it's off**, food and fun drop a point every 8 minutes, but not below 25, and it rests. After 20 hours or more it greets you with "I missed you!". This needs the clock, so if the time was lost, it happens once the clock is right again.
+
+The limits are at the top of `display/pet.h` (`LIFE_EMPTY`, `LIFE_ILL`, `LIFE_AWAY`), in minutes.
 
 ## The phone page
 

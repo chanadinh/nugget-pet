@@ -373,6 +373,12 @@ static void read_clock(void) {
 }
 
 /* The time from a phone or the internet. The chip keeps its own unless it is really wrong. */
+/* How long it was switched off is only known once the clock is right again, which can take a while. */
+static uint32_t last_seen;                  /* from before it was switched on */
+static bool     away_known;                 /* and it has been counted */
+static uint32_t clock_seconds(void) { return (uint32_t)when_seconds(today.year, today.month, today.date, today.hour, today.min, today.sec); }
+static uint32_t seen_now(void) { return away_known && clock_ok ? clock_seconds() : last_seen; }
+
 static void clock_told(const uint8_t *m) {
     mcp7940_time_t t;
     memset(&t, 0, sizeof t);
@@ -514,6 +520,8 @@ static int      heard_loudest;
 static uint32_t talk_at;
 static bool     talked;                  /* she knows about holding the button */
 
+static life_t   life;
+
 static bool mouth_open(uint32_t now) {
     const uint32_t from = (now - talk_at) * 8u;
     if (from + 240u > heard_size) return false;
@@ -559,6 +567,43 @@ static void draw_song(uint32_t now) {
     scene_text(6 + width - gone + all, y, s, WHITE);
 }
 
+/* A line along the bottom: glad for a while, or sick until it is better. */
+#define MISSED_MS 6000u
+static bool     longed;
+static uint32_t missed_at, better_at;
+static void centered(int y, const char *s, uint16_t c) { scene_text((SCENE_W + (int)text_width(s, s + strlen(s))) / 2, y, s, c); }
+static void draw_strip(uint32_t now) {
+    if (missed_at && now - missed_at >= MISSED_MS) missed_at = 0;
+    if (better_at && now - better_at >= MISSED_MS) better_at = 0;
+    const char *const say = better_at ? (pet.english ? "All better! ♥" : "Khỏe lại rồi! ♥")
+                          : missed_at ? (pet.english ? "I missed you! ♥" : "Nhớ quá đi! ♥")
+                          : life.sick ? (pet.english ? "Sick: feed and hug me" : "Ốm rồi, ăn và ôm nhé") : NULL;
+    if (!say) return;
+    for (unsigned i = SCENE_W * (SCENE_H - BAND); i < SCENE_W * SCENE_H; i++) scene[i] = wall();
+    centered(SCENE_H - BAND - 6, say, WHITE);
+}
+
+/* It died: a star, how long they were together, and how to begin again. */
+static void draw_star(uint32_t now, long days) {
+    for (unsigned i = 0; i < SCENE_W * SCENE_H; i++) scene[i] = wall();
+    static const uint8_t at[7][2] = { {22, 30}, {54, 60}, {206, 26}, {236, 60}, {84, 48}, {180, 54}, {92, 18} };
+    for (uint32_t i = 0; i < 7; i++) {
+        const int size = 5 + (int)(4.0f * (1.0f + sinf((float)(now % 100000u) / 500.0f + (float)i * 1.9f)));
+        stamp(ART_STAR, at[i][0], at[i][1], size, size);
+    }
+    const int size = 50 + (int)(4.0f * sinf((float)(now % 100000u) / 700.0f));
+    stamp(ART_STAR, 128, 40 + size / 2, size, size);
+    centered(68, pet.english ? "Became a star" : "Đã thành ngôi sao", WHITE);
+    if (days > 0) {
+        char s[48];
+        snprintf(s, sizeof s, pet.english ? "%ld day%s together" : "Bên nhau %ld ngày", days, days == 1 ? "" : "s");
+        centered(94, s, accent());
+    }
+    centered(SCENE_H - BAND - 6, pet.english ? "Press Hug to restart" : "Bấm Ôm để bắt đầu lại", WHITE);
+    st7789_set_window(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+    st7789_blit(scene, SCENE_W * SCENE_H);
+}
+
 static void draw_scene(uint32_t now) {
     const uint16_t w = wall(), g = ground();
     for (unsigned i = 0; i < SCENE_W * GROUND_Y; i++) scene[i] = w;
@@ -577,6 +622,7 @@ static void draw_scene(uint32_t now) {
     case MOOD_SLEEPY: face = ART_FACE_SLEEPY; break;
     case MOOD_ASLEEP: face = ART_FACE_ASLEEP; break;
     }
+    if (life.sick && !pet.asleep) { face = ART_FACE_SLEEPY; x += (int)(2.0f * sinf((float)(now % 100000u) / 60.0f)); }      /* it shivers */
     switch (react) {
     case R_EAT:   face = t / 300u % 2u ? ART_FACE_CHEW : ART_FACE_EAT; break;
     case R_HUG:   face = ART_FACE_LOVE; x += (int)(5.0f * sinf((float)t / 160.0f)); break;
@@ -642,7 +688,7 @@ static void draw_scene(uint32_t now) {
     else if (react == R_PLAY && !talked) {                /* until it has been tried once */
         scene_text(SCENE_W - 6, 132, pet.english ? "Hold Play to talk" : "Giữ Chơi để nói", WHITE);
     }
-    if (sings) draw_song(now);
+    if (sings) draw_song(now); else draw_strip(now);
     if (pet.asleep) draw_clock();                    /* the Zs would cover it all night */
 
     st7789_set_window(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
@@ -883,6 +929,7 @@ static void draw_pet_screen(void) {
     draw_hearts();
     draw_meters();
     draw_pet_battery();
+    if (life.dead) { draw_buttons(-1, -1, ART_L_HUG, -1, ART_L_MENU); return; }
     draw_buttons(pet.asleep ? ART_L_WAKE : ART_L_SLEEP, ART_L_FEED, ART_L_HUG, ART_L_PLAY, ART_L_MENU);
 }
 
@@ -1379,7 +1426,7 @@ static void tell_state(void) {
     if (!(uart_get_hw(FWOG_LINK_UART)->fr & UART_UARTFR_TXFE_BITS)) return;
     const uint8_t out[STATE_SIZE] = {
         MSG_STATE, remote_done, pet.full, pet.fun, pet.rest, pet.love,
-        (uint8_t)((pet.asleep ? FLAG_ASLEEP : 0) | (game_ready() ? FLAG_GAME : 0) | (snooze_at ? FLAG_SNOOZE : 0) | (pet.nugget ? FLAG_NUGGET : 0) | (clock_ok ? 0 : FLAG_NO_CLOCK)),
+        (uint8_t)((pet.asleep ? FLAG_ASLEEP : 0) | (game_ready() ? FLAG_GAME : 0) | (snooze_at ? FLAG_SNOOZE : 0) | (pet.nugget ? FLAG_NUGGET : 0) | (clock_ok ? 0 : FLAG_NO_CLOCK) | (life.sick ? FLAG_SICK : 0) | (life.dead ? FLAG_DEAD : 0)),
         in_game ? SCREEN_GAME : (uint8_t)screen, alarm_set.on, alarm_set.hour, alarm_set.min, pet.light,
         (uint8_t)((pet.muted ? 0 : pet.volume) | (pet.headphones ? 0x80 : 0)) };
     if (!state_due && now - told_at < 2000u && !memcmp(out, told, sizeof out)) return;
@@ -1463,7 +1510,8 @@ static void draw_leds(uint32_t now) {
         c = pet.nugget && react == R_HUG ? gold : pink;             /* love notes stay pink */
         t = now % 700u;
         level = t < 350u ? t * 200u / 350u : (700u - t) * 200u / 350u;
-    } else if (pet.asleep) {
+    } else if (pet.asleep || life.dead) {
+        c = color[MOOD_ASLEEP];
         t = now % 4000u;
         level = t < 2000u ? t / 10u : (4000u - t) / 10u;
     }
@@ -1663,7 +1711,10 @@ static bool screen_init(void) {
 
 static void care(action_t a, uint32_t now) {
     uint32_t said = 0;
-    switch (pet_do(&pet, a)) {
+    if (life.sick && !pet.asleep && a == DO_PLAY) { start_react(R_TIRED, 1000, now); SAY(SAY_NO, snd_no); return; }
+    const result_t did = pet_do(&pet, a);
+    if (life_care(&life, &pet, did)) better_at = now | 1u;
+    switch (did) {
     case DID_EAT:    start_react(R_EAT, 2400, now);  said = SAY(SAY_EAT, snd_eat);   break;
     case DID_HUG:    start_react(R_HUG, 2200, now);  said = SAY(SAY_HUG, snd_hug);   break;
     case DID_PLAY:   start_react(R_PLAY, 2400, now); said = say_random(SAY_PLAY);  break;
@@ -1840,7 +1891,7 @@ static bool switch_off_empty(void) {
     if (audio_ok) i2s_audio_stop();
     for (unsigned i = 0; leds_ok && i < FWOG_LED_COUNT; i++) ws2812_set_color(i, 0, 0, 0);
     if (leds_ok) ws2812_process();
-    const bool saved = save_store(&pet, &alarm_set);
+    const bool saved = save_store(&pet, &alarm_set, seen_now(), &life);
     learn_empty();
     DIAG("[battery] empty at %d mV, saved %d, switching off\n", cell_mv, saved);
     draw_low(true);
@@ -1865,10 +1916,16 @@ static void play_game(void) {
     remote_buttons = remote_pet = 0;
 }
 
+/* The minutes only count for this when half an hour of them is new, to spare the memory. */
+static bool life_changed(const life_t *was) {
+    return life.sick != was->sick || life.dead != was->dead || life.cared != was->cared || life.born != was->born ||
+           life.empty / 30u != was->empty / 30u || life.ill / 30u != was->ill / 30u;
+}
+
 int main(void) {
     board_init();
     pet_new(&pet);
-    const bool remembered = save_load(&pet, &alarm_set);
+    const bool remembered = save_load(&pet, &alarm_set, &last_seen, &life);
 
     screen_ok = screen_init();
     leds_ok = ws2812_init(pio0, 0u);
@@ -1889,6 +1946,7 @@ int main(void) {
 
     pet_t saved = pet, shown = pet;
     alarm_t alarm_saved = alarm_set;
+    life_t life_saved = life;
     uint32_t start = to_ms_since_boot(get_absolute_time());
     press_at = start;
     uint32_t second_at = start, frame_at = start, led_at = start, saved_at = start, needy_at = start;
@@ -1955,7 +2013,29 @@ int main(void) {
             if (seconds % 5u == 0 && !rec_active())
                 DIAG("[clock] ok %d 20%02u-%02u-%02u %02u:%02u:%02u day %u running %d lost power %d\n", clock_ok, today.year,
                      today.month, today.date, today.hour, today.min, today.sec, today.wkday, today.osc_running, today.pwrfail);
-            if (screen == ON_PET) pet_second(&pet, ++seconds);
+            ++seconds;
+            if (screen != ON_WELCOME && screen != ON_ALARM) {
+                const uint8_t slept = pet.asleep;
+                if (!life.dead) pet_second(&pet, seconds);
+                const life_event_t event = seconds % 60u == 0 ? life_minute(&life, &pet) : LIFE_SAME;
+                if (event != LIFE_SAME) {
+                    DIAG("[pet] %s\n", event == LIFE_DIED ? "died" : "sick");
+                    save_now = true;
+                    if (event == LIFE_DIED) { talk_stop(); react = R_NONE; longed = false; }
+                }
+                if (screen != ON_PET) pet.asleep = slept;            /* that waits until she can be seen */
+            }
+            if (!life.born && clock_ok) life.born = clock_seconds();
+            if (!away_known && clock_ok) {
+                const int32_t gone = last_seen ? (int32_t)(clock_seconds() - last_seen) - (int32_t)(now / 1000u) : 0;
+                away_known = save_now = true;
+                last_seen = 0;
+                if (gone >= 60 && !life.dead) {
+                    longed = pet_away(&pet, (uint32_t)gone / 60u);
+                    life_away(&life, (uint32_t)gone / 60u);
+                    DIAG("[pet] was off for %ld minutes\n", (long)(gone / 60));
+                }
+            }
             if (seconds % 5u == 0 && !rec_active())
                 DIAG("[nuggetpet] screen %d leds %d audio %d on %d full %u fun %u rest %u love %u note %u asleep %u vol %u mute %u remembered %d saves %lu battery %d%% %d mV charging %d music %d gaps %u\n",
                      screen_ok, leds_ok, audio_ok, screen, pet.full, pet.fun, pet.rest, pet.love, pet.next_note,
@@ -1965,12 +2045,12 @@ int main(void) {
         if (react != R_NONE && now - react_at >= react_ms) react = R_NONE;
         if (her_next && (int32_t)(now - her_next) >= 0) {
             her_next = 0;
-            if (screen == ON_PET && talk == TALK_OFF && !pet.asleep) { start_react(R_HUG, 2200, now); const uint32_t said = say_random(SAY_LOVE); if (said > react_ms) react_ms = said; }
+            if (screen == ON_PET && talk == TALK_OFF && !pet.asleep && !life.dead) { start_react(R_HUG, 2200, now); const uint32_t said = say_random(SAY_LOVE); if (said > react_ms) react_ms = said; }
         }
 
         bool redraw = false;
         if (battery_dead && !rec_active()) {
-            if (switch_off_empty()) { saved = pet; alarm_saved = alarm_set; saves++; }
+            if (switch_off_empty()) { saved = pet; alarm_saved = alarm_set; life_saved = life; saves++; }
             screen = ON_PET;
             redraw = true;
             light = -1;
@@ -2039,6 +2119,20 @@ int main(void) {
             break;
         case ON_PET: {
             if (red_tap) { talk_stop(); screen = ON_SETTINGS; row_at = row_top = 0; redraw = true; break; }
+            static uint32_t star_at;                             /* a press meant for something else does not count */
+            if (!life.dead) star_at = 0;
+            else {
+                if (!star_at) { star_at = now | 1u; redraw = true; }
+                if (now - star_at >= 2000u && (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN))) {
+                    life_again(&life, &pet, clock_ok ? clock_seconds() : 0);
+                    DIAG("[pet] a new one\n");
+                    redraw = save_now = true;
+                    needy_at = now;
+                    start_react(R_WAKE, 900, now);
+                    SAY(SAY_HELLO, snd_hello);
+                }
+                break;
+            }
             if (talk == TALK_OFF && want_talk && mic_ok && !pet.asleep) { blue_armed = false; talk_begin(now); }
             if (talk == TALK_LISTEN) {
                 talk_listen(now);
@@ -2049,6 +2143,13 @@ int main(void) {
                 if (now - talk_at < heard_size / 8u + 150u) break;
                 talk = TALK_OFF;
                 start_react(R_HUG, 1200, now);               /* hearts */
+            }
+            if (longed && react == R_NONE && !pet.asleep) {
+                longed = false;
+                missed_at = now | 1u;
+                start_react(R_HUG, MISSED_MS, now);
+                SAY(SAY_LOVE, snd_love);
+                break;
             }
             if (react == R_NONE && pet.love >= PET_LOVE_FULL) {
                 const int note = pet_take_note(&pet);
@@ -2081,8 +2182,8 @@ int main(void) {
                 }
             }
             const mood_t mood = pet_mood(&pet);
-            if (mood != MOOD_HUNGRY && mood != MOOD_SULKY) needy_at = now;
-            else if (now - needy_at >= 120000u) { needy_at = now; SAY(SAY_NEEDY, snd_needy); }
+            if ((mood != MOOD_HUNGRY && mood != MOOD_SULKY && !life.sick) || mood == MOOD_ASLEEP) needy_at = now;
+            else if (now - needy_at >= 600000u) { needy_at = now; SAY(SAY_NEEDY, snd_needy); }
             /* Now and then she says something by herself. */
             static uint32_t chat_at;
             if (pressed || mood == MOOD_ASLEEP || !chat_at) chat_at = now + 60000u + dice % 90000u;
@@ -2287,7 +2388,8 @@ int main(void) {
             if (screen == ON_ALARM && now - frame_at >= 40u) { frame_at = now; draw_scene(now); }
             if (screen == ON_PET && talk != TALK_LISTEN && now - frame_at >= 40u) {
                 frame_at = now;
-                draw_scene(now);
+                if (life.dead) draw_star(now, clock_ok && life.born && clock_seconds() > life.born ? (long)((clock_seconds() - life.born) / 86400u) : 0);
+                else draw_scene(now);
                 if (shown.love != pet.love) draw_hearts();
                 if (shown.full != pet.full || shown.fun != pet.fun || shown.rest != pet.rest) draw_meters();
                 shown = pet;
@@ -2312,15 +2414,19 @@ int main(void) {
 
         /* Save once a minute, after settings and notes, and just before switching off. */
         const bool leaving = power.progress >= 40u;
+        static bool left;                                    /* saved for this one, also when only the time is new */
+        if (!leaving) left = false;
+        const bool time_due = away_known && clock_ok && ((leaving && !left) || now - saved_at >= 1800000u);
         if (leaving && screen == ON_VOICE) voice_stop();
         if (leaving) talk_stop();
         if (leaving && audio_ok) i2s_audio_stop();
         if (leaving && !rec_active()) learn_save();
-        if (!rec_active() && talk == TALK_OFF && (memcmp(&saved, &pet, sizeof pet) != 0 || memcmp(&alarm_saved, &alarm_set, sizeof alarm_set) != 0) && (save_now || leaving || now - saved_at >= 60000u) &&
+        if (!rec_active() && talk == TALK_OFF && (memcmp(&saved, &pet, sizeof pet) != 0 || memcmp(&alarm_saved, &alarm_set, sizeof alarm_set) != 0 || time_due || life_changed(&life_saved)) && (save_now || leaving || now - saved_at >= 60000u) &&
             (!audio_ok || i2s_audio_is_idle())) {
             save_now = false;
+            left = leaving;
             saved_at = now;
-            if (save_store(&pet, &alarm_set)) { saved = pet; alarm_saved = alarm_set; saves++; }
+            if (save_store(&pet, &alarm_set, seen_now(), &life)) { saved = pet; alarm_saved = alarm_set; life_saved = life; saves++; }
             else DIAG("[nuggetpet] save failed\n");
         }
         stats_spent(SPENT_REST, time_us_32());

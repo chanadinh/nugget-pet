@@ -82,6 +82,8 @@ function show(s){last=s;on=s.ok;const nug=!!(s.flags&8);document.documentElement
  else{for(const k of['full','fun','rest']){$(k).style.width=s[k]+'%';$(k+'_').textContent=s[k]}
   const zz=s.flags&1;$('sl').textContent=zz?L('Đánh thức','Wake up'):L('Đi ngủ','Sleep');$('gm').style.display=s.flags&2?'':'none';
   $('h').textContent=zz?L('Đang ngủ.','Sleeping.'):s.full<25?L('Đang đói bụng.','Hungry.'):s.fun<25?L('Đang buồn, chơi với mình đi.','Bored. Come and play.'):L('Đang vui.','Happy.');
+  if(s.flags&32&&!zz)$('h').textContent=L('Ốm rồi. Cho ăn và ôm nhé.','Sick. Feed and hug me.');
+  if(s.flags&64)$('h').textContent=L('Đã thành ngôi sao. Bấm Ôm để bắt đầu lại.','Became a star. Press Hug to start again.');
   if(s.flags&4)$('h').textContent+=L(' Báo thức sẽ reo lại.',' The alarm will ring again.');
   if(s.unread)$('h').textContent+=L(' Còn '+s.unread+' lời nhắn chưa đọc.',' Unread notes: '+s.unread+'.');
   if(!edited){$('c').value=String(s.hour).padStart(2,'0')+':'+String(s.minute).padStart(2,'0');$('o').checked=!!s.on}}

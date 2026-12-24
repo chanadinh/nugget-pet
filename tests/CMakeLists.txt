@@ -172,3 +172,7 @@ fwog_add_cpu_test(test_bl_update display
     ${BSP}/common/link/bl_proto.c
     ${BSP}/display_cpu/bootloader/bl_receiver.c
     ${BSP}/display_cpu/bootloader/bl_flash.c)
+
+# The nugget pet's rules: plain C, no hardware.
+fwog_add_test(test_pet ${BSP}/../apps/nuggetpet/display/pet.c)
+target_include_directories(test_pet PRIVATE ${BSP}/../apps/nuggetpet/display)

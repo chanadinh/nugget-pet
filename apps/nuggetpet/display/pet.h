@@ -30,9 +30,29 @@ typedef enum { DID_NOTHING, DID_EAT, DID_HUG, DID_PLAY, DID_SLEEP, DID_WAKE, NOT
 void pet_new(pet_t *p);
 bool pet_valid(const pet_t *p);
 void pet_second(pet_t *p, uint32_t seconds);     /* call once a second with a running count */
+#define PET_AWAY_LEAST 25        /* a bit hungry, however long it was */
+#define PET_MISSED (20u * 60u)
+bool pet_away(pet_t *p, uint32_t minutes);       /* it was switched off for so long; true when that was about a day */
 result_t pet_do(pet_t *p, action_t a);
 mood_t pet_mood(const pet_t *p);
 bool pet_shake(pet_t *p);                        /* a bit of fun; true when that woke it up */
 void pet_talk(pet_t *p, bool again);             /* `again`: so soon after the last time that it earns little */
+/* Living and dying. Only time spent switched on and awake counts towards dying. */
+typedef struct {
+    uint32_t born;               /* seconds since 2000; 0 while the clock was not known */
+    uint16_t empty, ill;         /* minutes without care and with no food or fun left; minutes being sick */
+    uint8_t  sick, dead, cared;  /* cared: how often since it got sick */
+    uint8_t  spare;
+} life_t;
+#define LIFE_EMPTY (24u * 60u)   /* then it gets sick */
+#define LIFE_ILL   (24u * 60u)   /* then it dies */
+#define LIFE_AWAY  (3u * 24u * 60u)   /* switched off so long: comes back sick */
+#define LIFE_CARE  4u            /* feeding and hugs that make it better, when it is not hungry any more */
+typedef enum { LIFE_SAME, LIFE_SICK, LIFE_DIED } life_event_t;
+bool life_valid(const life_t *l);
+life_event_t life_minute(life_t *l, pet_t *p);   /* once a minute while switched on */
+void life_away(life_t *l, uint32_t minutes);
+bool life_care(life_t *l, const pet_t *p, result_t did);     /* true when that made it better */
+void life_again(life_t *l, pet_t *p, uint32_t born);         /* a new one; settings and the next love note stay */
 int pet_take_note(pet_t *p);                     /* full hearts: note 0..3 and start again; else -1 */
 #endif

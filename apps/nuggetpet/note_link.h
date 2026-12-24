@@ -17,7 +17,7 @@
 #define MSG_WANT       0x38u    /* display -> main: type, id, 0 when it will not play, first sample it has no room for (4) */
 enum { REMOTE_PET = 1, REMOTE_BUTTON, REMOTE_GAME, REMOTE_RING, REMOTE_ALARM, REMOTE_LIGHT };
 #define LIGHTS         "NAWBX"  /* REMOTE_LIGHT's value: her mood, green, yellow, red, off */
-enum { FLAG_ASLEEP = 1, FLAG_GAME = 2, FLAG_SNOOZE = 4, FLAG_NUGGET = 8, FLAG_NO_CLOCK = 16 };
+enum { FLAG_ASLEEP = 1, FLAG_GAME = 2, FLAG_SNOOZE = 4, FLAG_NUGGET = 8, FLAG_NO_CLOCK = 16, FLAG_SICK = 32, FLAG_DEAD = 64 };
 #define SCREEN_ALARM   9u
 #define SCREEN_GAME    10u      /* in MSG_STATE; the others are main.c's screen_t */
 #define MSG_SONG       0x39u    /* main -> display: type, last MSG_TUNE done, what the radio does (signed, see RADIO_*), station, length of its name, the name, the song. Every second */
