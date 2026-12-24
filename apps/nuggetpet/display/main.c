@@ -72,6 +72,7 @@ TUNE(snd_sleep) = { {784, 200}, {659, 200}, {523, 380} };
 TUNE(snd_no)    = { {294, 120}, {0, 40}, {262, 200} };
 TUNE(snd_needy) = { {587, 110}, {0, 60}, {494, 180} };
 TUNE(snd_beep)  = { {784, 70} };
+TUNE(snd_level) = { {784, 70}, {988, 70}, {1175, 70}, {1568, 260} };
 TUNE(snd_love)  = { {523, 130}, {659, 130}, {784, 130}, {1047, 220}, {784, 130}, {1047, 460} };
 /* The alarm: a music box, four phrases. */
 TUNE(ring_1) = { {523, 170}, {659, 170}, {784, 170}, {1047, 340}, {784, 170}, {0, 250} };
@@ -332,11 +333,16 @@ static void stamp(int id, int cx, int bottom, int dw, int dh) {
 }
 
 /* Her, or the nugget, as old as it is: a baby is mostly head. `turn` is in radians, clockwise. */
-static grow_t grow;
-static float  tall(void) { static const float t[2][3] = { { 0.60f, 0.80f, 1.0f }, { 0.58f, 0.79f, 1.0f } }; return t[pet.nugget][grow_age(&grow)]; }
+static grow_t  grow;
+static level_t level;
+static bool   grew;                      /* it just did, and has not shown it yet: it still looks as before */
+static int    age_shown = -1;            /* in the middle of growing */
+static unsigned white;                   /* 0..15: how much of it is only light */
+static age_t age_now(void) { return age_shown >= 0 ? (age_t)age_shown : level_age(&level) - (grew && level_age(&level) > AGE_BABY ? 1 : 0); }
+static float  tall(void) { static const float t[2][3] = { { 0.60f, 0.80f, 1.0f }, { 0.58f, 0.79f, 1.0f } }; return t[pet.nugget][age_now()]; }
 static void stamp_her(int face, int cx, int bottom, float wide, float high, float turn, bool dummy) {
     const art_t *p = &art[face], *d = &art[ART_PACIFIER];
-    const age_t age = grow_age(&grow);
+    const age_t age = age_now();
     static const float heads[3] = { 0.76f, 0.88f, 1.0f }, bodies[3] = { 0.42f, 0.68f, 1.0f };
     const int neck = pet.nugget ? p->h : 84;                 /* the row under her chin */
     const float head = pet.nugget ? tall() : heads[age], low = pet.nugget ? head : bodies[age];
@@ -370,7 +376,7 @@ static void stamp_her(int face, int cx, int bottom, float wide, float high, floa
             const int u = ((((c * x + n * y) >> 8) * (int)steps[v]) >> 16) + p->w / 2, row = rows[v];
             if (u < 0 || u >= p->w) continue;
             const unsigned k = (unsigned)(row * p->w + u), a = alpha_at(p, k);
-            if (a) dst[cx + x] = blend(dst[cx + x], p->palette[p->index[k]], a);
+            if (a) dst[cx + x] = blend(dst[cx + x], white ? blend(p->palette[p->index[k]], WHITE, white) : p->palette[p->index[k]], a);
             if (!dummy || age != AGE_BABY) continue;
             const int du = u - (p->w - d->w) / 2, dv = row - 63;
             if (du < 0 || du >= d->w || dv < 0 || dv >= d->h) continue;
@@ -498,10 +504,11 @@ static void draw_outside(void) {
 static void draw_clock(void) {
     draw_outside();
     char s[16];
-    if (grow.days) {                                 /* its age, in the other corner */
-        snprintf(s, sizeof s, pet.english ? "Day %u" : "Ngày %u", grow.days);
-        scene_text(4 + (int)text_width(s, s + strlen(s)), 0, s, accent());
-    }
+    snprintf(s, sizeof s, "Lv %d", level_now(&level));                   /* and a bar to the next one */
+    scene_text(4 + (int)text_width(s, s + strlen(s)), 0, s, accent());
+    const int part = (int)level_part(&level) * 52 / 100;
+    for (int y = 30; y < 35; y++)
+        for (int x = 0; x < 52; x++) scene[y * SCENE_W + 4 + x] = x < part ? accent() : dim();
     if (!clock_ok) return;
     snprintf(s, sizeof s, "%02u:%02u", today.hour, today.min);
     scene_text(250, 0, s, WHITE);
@@ -556,8 +563,10 @@ static uint32_t talk_at;
 static bool     talked;                  /* she knows about holding the button */
 
 static life_t   life;
-static bool     grew;                    /* it just did, and has not shown it yet */
 static uint32_t grew_at;
+#define LEVEL_MS 2600u
+static bool     leveled;                 /* a new level, not shown yet */
+static uint32_t level_at;
 
 static bool mouth_open(uint32_t now) {
     const uint32_t from = (now - talk_at) * 8u;
@@ -613,8 +622,12 @@ static void draw_strip(uint32_t now) {
     if (missed_at && now - missed_at >= MISSED_MS) missed_at = 0;
     if (better_at && now - better_at >= MISSED_MS) better_at = 0;
     if (grew_at && now - grew_at >= MISSED_MS) grew_at = 0;
-    const char *const say = grew_at ? (grow_age(&grow) == AGE_GROWN ? (pet.english ? "All grown up! ♥" : "Lớn thật rồi! ♥") : pet.english ? "I'm bigger now! ♥" : "Lớn hơn rồi nè! ♥")
+    if (level_at && now - level_at >= LEVEL_MS) level_at = 0;
+    char up[32];
+    snprintf(up, sizeof up, pet.english ? "Level %d! ♥" : "Lên cấp %d! ♥", level_now(&level));
+    const char *const say = grew_at ? (level_age(&level) == AGE_GROWN ? (pet.english ? "All grown up! ♥" : "Lớn thật rồi! ♥") : pet.english ? "I'm bigger now! ♥" : "Lớn hơn rồi nè! ♥")
                           : better_at ? (pet.english ? "All better! ♥" : "Khỏe lại rồi! ♥")
+                          : level_at ? up
                           : missed_at ? (pet.english ? "I missed you! ♥" : "Nhớ quá đi! ♥")
                           : life.sick ? (pet.english ? "Sick: feed and hug me" : "Ốm rồi, ăn và ôm nhé") : NULL;
     if (!say) return;
@@ -623,7 +636,7 @@ static void draw_strip(uint32_t now) {
 }
 
 /* It died: a star, how long they were together, and how to begin again. */
-static void draw_star(uint32_t now, long days) {
+static void draw_star(uint32_t now, unsigned days) {
     for (unsigned i = 0; i < SCENE_W * SCENE_H; i++) scene[i] = wall();
     static const uint8_t at[7][2] = { {22, 30}, {54, 60}, {206, 26}, {236, 60}, {84, 48}, {180, 54}, {92, 18} };
     for (uint32_t i = 0; i < 7; i++) {
@@ -633,11 +646,10 @@ static void draw_star(uint32_t now, long days) {
     const int size = 50 + (int)(4.0f * sinf((float)(now % 100000u) / 700.0f));
     stamp(ART_STAR, 128, 40 + size / 2, size, size);
     centered(68, pet.english ? "Became a star" : "Đã thành ngôi sao", WHITE);
-    if (days > 0) {
-        char s[48];
-        snprintf(s, sizeof s, pet.english ? "%ld day%s together" : "Bên nhau %ld ngày", days, days == 1 ? "" : "s");
-        centered(94, s, accent());
-    }
+    char s[48];
+    if (!days) snprintf(s, sizeof s, "Lv %d", level_now(&level));
+    else snprintf(s, sizeof s, pet.english ? "Lv %d • %u day%s" : "Lv %d • %u ngày", level_now(&level), days, days == 1u ? "" : "s");
+    centered(94, s, accent());
     centered(SCENE_H - BAND - 6, pet.english ? "Press Hug to restart" : "Bấm Ôm để bắt đầu lại", WHITE);
     st7789_set_window(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
     st7789_blit(scene, SCENE_W * SCENE_H);
@@ -703,8 +715,8 @@ static void draw_scene(uint32_t now) {
         breath = open ? 0.03f : 0.0f;
     }
     if (pet.nugget) face += ART_NUG_HAPPY - ART_FACE_HAPPY;
-    const bool small = grow_age(&grow) != AGE_GROWN;
-    const bool strip = !sings && (life.sick || missed_at || better_at || grew_at);
+    const bool small = age_now() != AGE_GROWN;
+    const bool strip = !sings && (life.sick || missed_at || better_at || grew_at || level_at);
     if (strip) lift += 13;                               /* room for the words */
     if (!sings && !strip) shadow(x, (int)(42.0f * (small ? tall() * 0.86f : 1.0f)) - lift);
     const int dw = (int)((float)art[face].w * (1.0f - breath)), dh = (int)((float)art[face].h * (1.0f + breath));
@@ -718,6 +730,7 @@ static void draw_scene(uint32_t now) {
     if (react == R_DIZZY) dizzy_stars(x, head, t, true);
 
     if (react == R_EAT) stamp1(ART_BOWL, 224, 156);
+    if (level_at) floaters(ART_STAR, now - level_at, 7);
     if (sings) floaters(ART_MUSIC, now, 4);
     if (react == R_HUG) floaters(ART_HEART, t, 6);
     if (react == R_PLAY) { floaters(ART_MUSIC, t, 4); floaters(ART_STAR, t + 700u, 5); }
@@ -784,6 +797,188 @@ static void jingle(void) {
     i2s_audio_start(heard, JINGLE_MS * SAMPLE_RATE / 1000u, true, false);
 }
 
+/* ---------------------------------------------------------------- growing -- */
+/* It turns into light, flickers between its old and new shape, faster and faster, and bursts into the new one. */
+#define EVOLVE_LIGHT 700u
+#define EVOLVE_BURST 3300u
+#define EVOLVE_MS    6200u
+#define EVOLVE_Y     92                  /* the middle of the light */
+static uint32_t evolve_at;
+static int      evolve_to;
+static bool     evolve_only_shown;       /* a look at it over USB; nothing really grows */
+
+static float evolve_turns(uint32_t t) {  /* how often it has changed shape */
+    if (t <= EVOLVE_LIGHT) return 0.0f;
+    const float p = (float)(t - EVOLVE_LIGHT) / (float)(EVOLVE_BURST - EVOLVE_LIGHT);
+    return 3.0f * p + 12.0f * p * p;
+}
+
+/* ding() with a table: this tune is long, and has to be ready before the next picture. */
+#define EVOLVE_TUNE 4600u
+static void evolve_bell(float hz, uint32_t at_ms, float loud, float long_ms) {
+    static int16_t wave[256];
+    if (!wave[64]) for (int i = 0; i < 256; i++) wave[i] = (int16_t)(32767.0f * sinf((float)i * 6.2831853f / 256.0f));
+    if (pet.nugget) hz *= 0.6674f;
+    const uint32_t step = (uint32_t)(hz * (4294967296.0f / (float)SAMPLE_RATE)), end = EVOLVE_TUNE * SAMPLE_RATE / 1000u;
+    const float fall = expf(-16000.0f / (long_ms * (float)SAMPLE_RATE));             /* for every 16 samples */
+    uint32_t at = 0;
+    for (uint32_t i = at_ms * SAMPLE_RATE / 1000u, k = 0; i < end && loud > 40.0f; loud *= fall) {
+        const int32_t a = (int32_t)(k ? loud : loud * 0.5f);
+        for (unsigned m = 0; m < 16u && i < end; m++, i++, k++, at += step) {
+            const int32_t v = heard[i] + ((wave[at >> 24] + (wave[(at * 3u) >> 24] * 77 >> 8)) * a >> 15);
+            heard[i] = (int16_t)(v > 32000 ? 32000 : v < -32000 ? -32000 : v);
+        }
+    }
+}
+
+static void evolve_sound(void) {
+    static const uint16_t steps[8] = { 392, 440, 494, 523, 587, 659, 698, 784 }, win[6] = { 1047, 1319, 1568, 2093, 1568, 2093 };
+    if (!audio_ok || !volume_now()) return;
+    i2s_audio_stop();
+    _Static_assert(EVOLVE_TUNE * SAMPLE_RATE / 1000u <= sizeof heard / sizeof heard[0], "the tune has to fit");
+    memset(heard, 0, EVOLVE_TUNE * SAMPLE_RATE / 1000u * sizeof heard[0]);
+    evolve_bell(196.0f, 0, 5000.0f, 420.0f);
+    int before = 0;
+    for (uint32_t t = EVOLVE_LIGHT; t < EVOLVE_BURST; t += 5u) {         /* a note for every change of shape */
+        const int turn = (int)evolve_turns(t);
+        if (turn == before) continue;
+        before = turn;
+        evolve_bell((float)steps[turn / 2 > 7 ? 7 : turn / 2] * (turn % 2 ? 1.5f : 1.0f), t, 4200.0f, 90.0f);
+    }
+    static const uint16_t chord[3] = { 523, 659, 784 };
+    for (unsigned i = 0; i < 3u; i++) evolve_bell((float)chord[i], EVOLVE_BURST, 5200.0f, 420.0f);
+    for (uint32_t i = 0; i < 6u; i++) evolve_bell((float)win[i], EVOLVE_BURST + 40u + i * 95u, 4600.0f, 190.0f);
+    i2s_audio_set_volume(volume_now());
+    i2s_audio_start(heard, EVOLVE_TUNE * SAMPLE_RATE / 1000u, true, false);
+}
+
+static void evolve_begin(int to, bool only_shown, uint32_t now) {
+    evolve_to = to;
+    evolve_only_shown = only_shown;
+    evolve_at = now | 1u;
+    DIAG("[pet] growing\n");
+    evolve_sound();
+}
+
+static void evolve_span(int y, float from, float to, uint16_t c) {
+    int a = from < 0.0f ? 0 : from > SCENE_W ? SCENE_W : (int)from, b = to < 0.0f ? 0 : to > SCENE_W ? SCENE_W : (int)to;
+    for (uint16_t *d = &scene[y * SCENE_W]; a < b; a++) d[a] = c;
+}
+
+/* Beams of light turning behind it, eight of them. Row by row, so there is no angle to find for every dot. */
+static void evolve_rays(float turn, float wide, uint16_t on_wall, uint16_t on_ground) {
+    const float pi = 3.14159265f;
+    for (int i = 0; i < 8; i++) {
+        float a = turn + (float)i * pi / 4.0f;
+        a -= 2.0f * pi * floorf(a / (2.0f * pi));
+        for (int below = 0; below < 2; below++)
+            for (int again = 0; again < 2; again++) {        /* a beam can lie across the end of the circle */
+                const float mid = a - (below ? 0.0f : pi) - (again ? 2.0f * pi : 0.0f);
+                const float from = mid - wide < 0.004f ? 0.004f : mid - wide, to = mid + wide > pi - 0.004f ? pi - 0.004f : mid + wide;
+                if (from >= to) continue;
+                const float left = cosf(to) / sinf(to), right = cosf(from) / sinf(from);
+                for (int k = 1; below ? EVOLVE_Y + k < SCENE_H : EVOLVE_Y - k >= 0; k++) {
+                    const int y = below ? EVOLVE_Y + k : EVOLVE_Y - k;
+                    const uint16_t c = y < GROUND_Y ? on_wall : on_ground;
+                    if (below) evolve_span(y, 128.0f + (float)k * left, 128.0f + (float)k * right, c);
+                    else       evolve_span(y, 128.0f - (float)k * right, 128.0f - (float)k * left, c);
+                }
+            }
+    }
+    memcpy(&scene[EVOLVE_Y * SCENE_W], &scene[(EVOLVE_Y + 1) * SCENE_W], SCENE_W * sizeof scene[0]);
+}
+
+/* A ring of light, seen a little from above. */
+static void evolve_ring(float radius, float thick, unsigned light) {
+    for (int y = 0; y < SCENE_H; y++) {
+        const float dy = (float)(y - EVOLVE_Y) / 0.62f, out = radius * radius - dy * dy, in = (radius - thick) * (radius - thick) - dy * dy;
+        if (out <= 0.0f) continue;
+        const int b = (int)sqrtf(out), a = in > 0.0f && radius > thick ? (int)sqrtf(in) : 0;
+        for (int x = a; x <= b; x++) {
+            if (128 + x < SCENE_W) scene[y * SCENE_W + 128 + x] = blend(scene[y * SCENE_W + 128 + x], WHITE, light);
+            if (x && 128 - x >= 0) scene[y * SCENE_W + 128 - x] = blend(scene[y * SCENE_W + 128 - x], WHITE, light);
+        }
+    }
+}
+
+static void evolve_box(int x, int y, int w, int h, uint16_t c, unsigned a) {
+    for (int j = y; j < y + h; j++)
+        for (int i = x; i < x + w; i++)
+            if (i >= 0 && i < SCENE_W && j >= 0 && j < SCENE_H) scene[j * SCENE_W + i] = blend(scene[j * SCENE_W + i], c, a);
+}
+
+static void draw_evolve(uint32_t now) {
+    const uint32_t t = now - evolve_at;
+    const bool done = t >= EVOLVE_BURST;
+    const unsigned dark = t < EVOLVE_LIGHT ? t * 12u / EVOLVE_LIGHT : done ? (t - EVOLVE_BURST >= 1200u ? 0u : 12u - (t - EVOLVE_BURST) / 100u) : 12u;
+    const uint16_t night_sky = pet.nugget ? RGB(26, 12, 4) : RGB(20, 6, 34), w = blend(wall(), night_sky, dark), g = blend(ground(), night_sky, dark);
+    for (unsigned i = 0; i < SCENE_W * SCENE_H; i++) scene[i] = i < SCENE_W * GROUND_Y ? w : g;
+
+    const uint16_t beam = pet.nugget ? RGB(255, 200, 70) : RGB(255, 140, 210);
+    const unsigned shine = t < 500u ? 0u : !done ? 2u + (t - 500u) * 4u / (EVOLVE_BURST - 500u) : t < EVOLVE_MS - 900u ? 6u : t >= EVOLVE_MS ? 0u : (EVOLVE_MS - t) * 6u / 900u;
+    if (shine) {
+        const float up = (float)t / 1000.0f;                             /* turns faster and faster, then calmly */
+        const float turn = done ? 5.4f + (up - 3.3f) * 0.5f : 0.5f * up * up;
+        evolve_rays(turn, done ? 0.21f : 0.06f + 0.10f * (float)t / (float)EVOLVE_BURST, blend(w, beam, shine), blend(g, beam, shine));
+    }
+    if (!done && t > 200u)                                               /* sparks rise from the ground */
+        for (uint32_t i = 0; i < 18u; i++) {
+            const uint32_t age = (t * (2u + i % 3u) / 3u + i * 137u) % 900u;
+            const int x = 128 + (int)((i * 53u) % 150u) - 75, y = 150 - (int)(age * 140u / 900u);
+            evolve_box(x, y, 2, 5 + (int)(i % 4u) * 3, i % 3u ? beam : WHITE, 13u - age * 12u / 900u);
+        }
+    if (!done && t > 300u)                                               /* light gathers into it */
+        for (uint32_t i = 0; i < 14u; i++) {
+            const uint32_t age = (t + i * 171u) % 800u;
+            const float near = 1.0f - (float)age / 800.0f, a = (float)i * 2.4f + (float)t / 1400.0f;
+            const int size = 5 + (int)(9.0f * (1.0f - near));
+            stamp(ART_STAR, 128 + (int)(120.0f * near * cosf(a)), 96 + (int)(78.0f * near * sinf(a)) + size / 2, size, size);
+        }
+    if (done && t < EVOLVE_BURST + 1000u) {                              /* and bursts out again */
+        const float p = (float)(t - EVOLVE_BURST) / 1000.0f, far = 124.0f * (1.0f - (1.0f - p) * (1.0f - p));
+        const int size = (int)(30.0f * (1.0f - p));
+        for (int i = 0; i < 16 && size > 2; i++) {
+            const float a = (float)i * 0.3927f + p * 0.6f;
+            stamp(i % 2 ? ART_STAR : ART_HEART, 128 + (int)(far * cosf(a)), 86 + (int)(far * 0.62f * sinf(a)) + size / 2, size, size);
+        }
+    }
+    if (done && t < EVOLVE_BURST + 900u) {                              /* two rings, one after the other */
+        const float p = (float)(t - EVOLVE_BURST) / 900.0f;
+        evolve_ring(20.0f + 190.0f * p, 14.0f * (1.0f - p) + 2.0f, (unsigned)(13.0f * (1.0f - p)) + 1u);
+        if (p > 0.2f) evolve_ring(10.0f + 170.0f * (p - 0.2f), 8.0f * (1.0f - p) + 1.0f, (unsigned)(10.0f * (1.0f - p)) + 1u);
+    }
+    const bool bigger = done || ((int)evolve_turns(t) & 1);
+    age_shown = bigger ? evolve_to : evolve_to - 1;
+    white = done ? (t - EVOLVE_BURST >= 600u ? 0u : 15u - (t - EVOLVE_BURST) / 40u) : t < EVOLVE_LIGHT ? t * 15u / EVOLVE_LIGHT : 15u;
+    const int happy = done ? ART_FACE_PLAY : ART_FACE_HAPPY;
+    const int x = 128 + (t > 200u && !done ? (int)(2.0f * sinf((float)t / 18.0f)) : 0);
+    const float hop = done && t < EVOLVE_BURST + 900u ? fabsf(sinf((float)(t - EVOLVE_BURST) / 143.0f)) * (1.0f - (float)(t - EVOLVE_BURST) / 900.0f) : 0.0f;
+    if (white && !done) {                                                /* its light on the ground */
+        for (int k = 0; k < 7; k++) evolve_box(128 - 50 + k * 4, 144 + k, 100 - k * 8, 13 - 2 * k, beam, 2u + white / 8u);
+    } else shadow(x, (int)(38.0f * tall()));
+    stamp_her(pet.nugget ? happy + ART_NUG_HAPPY - ART_FACE_HAPPY : happy, x, 150 - (int)(16.0f * hop), 1.0f, 1.0f, 0.0f, !done && !white);
+    age_shown = -1;
+    white = 0;
+    if (done && t > EVOLVE_BURST + 250u) {                               /* confetti, turning as it falls */
+        static const uint16_t paper[6] = { RGB(255, 110, 160), RGB(255, 210, 80), RGB(120, 220, 255), RGB(150, 235, 140), RGB(200, 150, 255), RGB(255, 255, 255) };
+        const uint32_t fall = t - EVOLVE_BURST - 250u;
+        for (uint32_t i = 0; i < 34u; i++) {
+            const int y = (int)(fall * (46u + i * 7u % 40u) / 1000u) - (int)(i * 29u % 90u) + 8;
+            if (y < 0) continue;
+            const float sway = sinf((float)fall / (170.0f + (float)(i * 13u % 90u)) + (float)i);
+            const int wide = 1 + (int)(5.0f * fabsf(sinf((float)fall / 120.0f + (float)i * 1.3f)));
+            evolve_box((int)(i * 71u % 250u) + (int)(9.0f * sway), y, wide, 4, paper[i % 6u], t > EVOLVE_MS - 600u ? (EVOLVE_MS - (t < EVOLVE_MS ? t : EVOLVE_MS)) * 15u / 600u : 15u);
+        }
+    }
+    if (done && t < EVOLVE_BURST + 420u) {                               /* a flash over everything */
+        const unsigned flash = 14u - (t - EVOLVE_BURST) / 30u;
+        for (unsigned i = 0; i < SCENE_W * SCENE_H; i++) scene[i] = blend(scene[i], WHITE, flash);
+    }
+    if (t < EVOLVE_LIGHT + 900u) caption(pet.english ? "Huh?! What's this?" : "Ơ, gì thế này?!");
+    st7789_set_window(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+    st7789_blit(scene, SCENE_W * SCENE_H);
+}
+
 static void draw_welcome(void) {         /* the empty sky; draw_opening does the rest */
     st7789_clear(sky());
     opening_at = to_ms_since_boot(get_absolute_time());
@@ -837,7 +1032,7 @@ static void draw_opening(uint32_t now) {
             if (t > LANDS_MS + 1000u) face = t % 1500u < 160u ? (pet.nugget ? ART_NUG_BLINK : ART_FACE_BLINK) : t > 3100u ? (pet.nugget ? ART_NUG_LOVE : ART_FACE_LOVE) : pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY;
         }
         if (t >= LANDS_MS) shadow(128, (int)(42.0f * tall()) - (int)lift);
-        if (grow_age(&grow) != AGE_GROWN) stamp_her(face, 128, 150 - (int)lift, 1.0f + squash, 1.0f - squash, 0.0f, face == (pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY) || face == (pet.nugget ? ART_NUG_BLINK : ART_FACE_BLINK));
+        if (age_now() != AGE_GROWN) stamp_her(face, 128, 150 - (int)lift, 1.0f + squash, 1.0f - squash, 0.0f, face == (pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY) || face == (pet.nugget ? ART_NUG_BLINK : ART_FACE_BLINK));
         else stamp(face, 128, 150 - (int)lift, (int)((float)art[face].w * (1.0f + squash)), (int)((float)art[face].h * (1.0f - squash)));
         if (t > 2300u) floaters(ART_HEART, t - 2300u, 5);
     }
@@ -1562,16 +1757,23 @@ static void draw_leds(uint32_t now) {
         t = now % 4000u;
         level = t < 2000u ? t / 10u : (4000u - t) / 10u;
     }
+    static const uint8_t bright[3] = { 50, 44, 50 };
+    const bool grows = evolve_at && screen == ON_PET;
+    if (grows) {                                                    /* they flicker with it, then flash */
+        const uint32_t up = now - evolve_at;
+        c = up < EVOLVE_BURST ? bright : pet.nugget ? gold : pink;
+        level = up < EVOLVE_LIGHT ? up * 100u / EVOLVE_LIGHT : up < EVOLVE_BURST ? ((int)evolve_turns(up) & 1 ? 200u : 50u) : up < EVOLVE_BURST + 1000u ? 200u : 120u;
+    }
     if (status_now && (int32_t)(now - status_at) > 30000) status_now = 0;
     const char light = pet.light ? LIGHTS[pet.light] : status_now;         /* the setting wins over the computer */
-    if (light && screen != ON_ALARM && screen != ON_NOTE && screen != ON_LETTER && react != R_HUG) {
+    if (light && !grows && screen != ON_ALARM && screen != ON_NOTE && screen != ON_LETTER && react != R_HUG) {
         static const uint8_t green[3] = { 0, 55, 6 }, red[3] = { 60, 0, 0 }, yellow[3] = { 55, 30, 0 }, off[3] = { 0, 0, 0 };
         c = light == 'A' ? green : light == 'B' ? red : light == 'W' ? yellow : off;
         t = now % 3000u;
         if ((int32_t)(now - status_new) < 3000) level = t % 400u < 200u ? 200u : 0u;         /* just changed: quick flashes */
         else level = 40u + (t < 1500u ? t : 3000u - t) * 120u / 1500u;             /* then it breathes */
     }
-    const bool dances = (music_on() || radio_aside()) && !pet.asleep && screen != ON_ALARM && screen != ON_NOTE && screen != ON_LETTER && react != R_HUG;
+    const bool dances = !grows && (music_on() || radio_aside()) && !pet.asleep && screen != ON_ALARM && screen != ON_NOTE && screen != ON_LETTER && react != R_HUG;
     const bool beats = dances && !(light && (int32_t)(now - status_new) < 3000);      /* with the radio, in whatever colour it is */
     if (beats) glow_step(loudness_now(now));
     for (unsigned i = 0; i < FWOG_LED_COUNT; i++) {
@@ -1582,6 +1784,19 @@ static void draw_leds(uint32_t now) {
 }
 
 /* ------------------------------------------------------- talk-back game -- */
+static void earn(unsigned points) {
+    const age_t was = level_age(&level);
+    if (!level_earn(&level, points, clock_ok ? (uint16_t)(clock_seconds() / 86400u) : 0u)) return;
+    DIAG("[pet] level %d\n", level_now(&level));
+    leveled = true;
+    if (level_age(&level) != was) grew = true;
+}
+
+static void talked_to(bool again) {
+    pet_talk(&pet, again);
+    earn(again ? EARN_TALK_AGAIN : EARN_TALK);
+}
+
 static void talk_begin(uint32_t now) {
     if (audio_ok) i2s_audio_stop();
     react = R_NONE;
@@ -1636,7 +1851,7 @@ static void talk_answer(uint32_t now) {
         if (off < WHO_SAME) {                                /* answers, instead of saying it back */
             her_from = now | 1u;
             talked = true;
-            pet_talk(&pet, earned_at && now - earned_at < 20000u);
+            talked_to(earned_at && now - earned_at < 20000u);
             earned_at = now;
             start_react(R_HUG, 2200, now);
             const uint32_t said = her_signal(0);             /* first the signal, then the real voice */
@@ -1657,7 +1872,7 @@ static void talk_answer(uint32_t now) {
     talk = TALK_SPEAK;
     talk_at = now;
     talked = true;
-    pet_talk(&pet, earned_at && now - earned_at < 20000u);
+    talked_to(earned_at && now - earned_at < 20000u);
     earned_at = now;
     if (audio_ok && volume_now()) {
         i2s_audio_set_volume(pet.volume);
@@ -1759,8 +1974,10 @@ static bool screen_init(void) {
 static void care(action_t a, uint32_t now) {
     uint32_t said = 0;
     if (life.sick && !pet.asleep && a == DO_PLAY) { start_react(R_TIRED, 1000, now); SAY(SAY_NO, snd_no); return; }
+    const bool again = pet.fun >= 95u;                   /* endless hugs earn little */
     const result_t did = pet_do(&pet, a);
-    if (life_care(&life, &pet, did)) better_at = now | 1u;
+    earn(did == DID_EAT ? EARN_FEED : did == DID_HUG ? (again ? EARN_HUG_AGAIN : EARN_HUG) : did == DID_PLAY ? EARN_PLAY : 0u);
+    if (life_care(&life, &pet, did)) { better_at = now | 1u; earn(EARN_CURE); }
     switch (did) {
     case DID_EAT:    start_react(R_EAT, 2400, now);  said = SAY(SAY_EAT, snd_eat);   break;
     case DID_HUG:    start_react(R_HUG, 2200, now);  said = SAY(SAY_HUG, snd_hug);   break;
@@ -1776,12 +1993,14 @@ static void care(action_t a, uint32_t now) {
 
 /* Testing over USB: a y g b r press gray yellow green blue red. */
 static bool usb_talk;                    /* t: holds blue until the next t */
+static bool evolve_ask;                  /* E: shows how it grows */
 static uint8_t usb_buttons(void) {
     static const char keys[] = "aygbr";
     const int c = getchar_timeout_us(0);
     if (clock_input(c)) return 0;
     if (c == 'A' || c == 'B' || c == 'W' || c == 'X' || c == 'N') status_heard((char)c);
     if (c == 't') usb_talk = !usb_talk;
+    if (c == 'E') evolve_ask = true;
     if (c == 'L') learn_tell();
     if (c == 2 && !rec_active() && talk == TALK_OFF) {       /* load_game.py */
         music_stop();
@@ -1938,7 +2157,7 @@ static bool switch_off_empty(void) {
     if (audio_ok) i2s_audio_stop();
     for (unsigned i = 0; leds_ok && i < FWOG_LED_COUNT; i++) ws2812_set_color(i, 0, 0, 0);
     if (leds_ok) ws2812_process();
-    const bool saved = save_store(&pet, &alarm_set, seen_now(), &life, &grow);
+    const bool saved = save_store(&pet, &alarm_set, seen_now(), &life, &grow, &level);
     learn_empty();
     DIAG("[battery] empty at %d mV, saved %d, switching off\n", cell_mv, saved);
     draw_low(true);
@@ -1972,7 +2191,7 @@ static bool life_changed(const life_t *was) {
 int main(void) {
     board_init();
     pet_new(&pet);
-    const bool remembered = save_load(&pet, &alarm_set, &last_seen, &life, &grow);
+    const bool remembered = save_load(&pet, &alarm_set, &last_seen, &life, &grow, &level);
 
     screen_ok = screen_init();
     leds_ok = ws2812_init(pio0, 0u);
@@ -1994,7 +2213,7 @@ int main(void) {
     pet_t saved = pet, shown = pet;
     alarm_t alarm_saved = alarm_set;
     life_t life_saved = life;
-    uint16_t days_saved = grow.days;
+    uint16_t days_saved = grow.days, points_saved = level.points;
     uint32_t start = to_ms_since_boot(get_absolute_time());
     press_at = start;
     uint32_t second_at = start, frame_at = start, led_at = start, saved_at = start, needy_at = start;
@@ -2074,10 +2293,9 @@ int main(void) {
                 if (screen != ON_PET) pet.asleep = slept;            /* that waits until she can be seen */
             }
             if (!life.born && clock_ok) life.born = clock_seconds();
-            bool older;
-            if (away_known && clock_ok && !life.dead && grow_day(&grow, (uint16_t)(clock_seconds() / 86400u), &older)) {
-                DIAG("[pet] day %u, age %d\n", grow.days, grow_age(&grow));
-                grew = grew || older;
+            if (away_known && clock_ok && !life.dead && grow_day(&grow, (uint16_t)(clock_seconds() / 86400u))) {
+                DIAG("[pet] day %u\n", grow.days);
+                earn(EARN_DAY);
                 save_now = true;
             }
             if (!away_known && clock_ok) {
@@ -2104,7 +2322,7 @@ int main(void) {
 
         bool redraw = false;
         if (battery_dead && !rec_active()) {
-            if (switch_off_empty()) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; saves++; }
+            if (switch_off_empty()) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; points_saved = level.points; saves++; }
             screen = ON_PET;
             redraw = true;
             light = -1;
@@ -2180,7 +2398,8 @@ int main(void) {
                 if (now - star_at >= 2000u && (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN))) {
                     life_again(&life, &pet, clock_ok ? clock_seconds() : 0);
                     grow = (grow_t){ 0 };
-                    grew = false;
+                    level = (level_t){ 0 };
+                    grew = leveled = false;
                     DIAG("[pet] a new one\n");
                     redraw = save_now = true;
                     needy_at = now;
@@ -2188,6 +2407,21 @@ int main(void) {
                     SAY(SAY_HELLO, snd_hello);
                 }
                 break;
+            }
+            if (evolve_at) {
+                press_at = now;                                  /* the screen stays bright */
+                if (now - evolve_at < EVOLVE_MS) break;
+                evolve_at = 0;
+                if (evolve_only_shown) break;
+                grew_at = now | 1u;
+                start_react(R_PLAY, MISSED_MS, now);
+                SAY(SAY_LOVE, snd_love);
+                break;
+            }
+            if (evolve_ask) {
+                evolve_ask = false;
+                static int show;
+                if (!pet.asleep && react == R_NONE && talk == TALK_OFF) { evolve_begin(1 + show, true, now); show ^= 1; break; }
             }
             if (talk == TALK_OFF && want_talk && mic_ok && !pet.asleep) { blue_armed = false; talk_begin(now); }
             if (talk == TALK_LISTEN) {
@@ -2201,11 +2435,14 @@ int main(void) {
                 start_react(R_HUG, 1200, now);               /* hearts */
             }
             if (grew && react == R_NONE && !pet.asleep && !missed_at) {
-                grew = false;
-                grew_at = now | 1u;
-                start_react(R_PLAY, MISSED_MS, now);
-                SAY(SAY_LOVE, snd_love);
+                evolve_begin(level_age(&level), false, now);
+                grew = leveled = false;
                 break;
+            }
+            if (leveled && !grew && react == R_NONE && !pet.asleep && !missed_at && !better_at) {
+                leveled = false;
+                level_at = now | 1u;
+                play(snd_level, sizeof snd_level / sizeof snd_level[0]);
             }
             if (longed && react == R_NONE && !pet.asleep) {
                 longed = false;
@@ -2452,6 +2689,7 @@ int main(void) {
             if (screen == ON_PET && talk != TALK_LISTEN && now - frame_at >= 40u) {
                 frame_at = now;
                 if (life.dead) draw_star(now, grow.days);
+                else if (evolve_at) draw_evolve(now);
                 else draw_scene(now);
                 if (shown.love != pet.love) draw_hearts();
                 if (shown.full != pet.full || shown.fun != pet.fun || shown.rest != pet.rest) draw_meters();
@@ -2484,12 +2722,12 @@ int main(void) {
         if (leaving) talk_stop();
         if (leaving && audio_ok) i2s_audio_stop();
         if (leaving && !rec_active()) learn_save();
-        if (!rec_active() && talk == TALK_OFF && (memcmp(&saved, &pet, sizeof pet) != 0 || memcmp(&alarm_saved, &alarm_set, sizeof alarm_set) != 0 || time_due || life_changed(&life_saved) || days_saved != grow.days) && (save_now || leaving || now - saved_at >= 60000u) &&
+        if (!rec_active() && talk == TALK_OFF && (memcmp(&saved, &pet, sizeof pet) != 0 || memcmp(&alarm_saved, &alarm_set, sizeof alarm_set) != 0 || time_due || life_changed(&life_saved) || days_saved != grow.days || points_saved != level.points) && (save_now || leaving || now - saved_at >= 60000u) &&
             (!audio_ok || i2s_audio_is_idle())) {
             save_now = false;
             left = leaving;
             saved_at = now;
-            if (save_store(&pet, &alarm_set, seen_now(), &life, &grow)) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; saves++; }
+            if (save_store(&pet, &alarm_set, seen_now(), &life, &grow, &level)) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; points_saved = level.points; saves++; }
             else DIAG("[nuggetpet] save failed\n");
         }
         stats_spent(SPENT_REST, time_us_32());

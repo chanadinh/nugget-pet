@@ -93,20 +93,46 @@ static void test_a_new_one_keeps_the_settings(void) {
     ASSERT_TRUE(!l.dead && l.born == 1234u && pet_valid(&p) && life_valid(&l));
 }
 
-static void test_it_grows_up_with_the_days(void) {
+static void test_a_day_together_counts_once(void) {
     grow_t g = { 0 };
-    bool older;
-    ASSERT_TRUE(grow_day(&g, 9000, &older) && !older && g.days == 1);
-    ASSERT_TRUE(!grow_day(&g, 9000, &older) && g.days == 1);        /* the same day */
-    ASSERT_EQ(grow_age(&g), AGE_BABY);
-    for (uint16_t d = 9001; d < 9020; d++) {
-        (void)grow_day(&g, d, &older);
-        ASSERT_EQ(older, g.days == AGE_CHILD_DAY || g.days == AGE_GROWN_DAY);
+    ASSERT_TRUE(grow_day(&g, 9000) && g.days == 1);
+    ASSERT_TRUE(!grow_day(&g, 9000) && g.days == 1);
+    ASSERT_TRUE(grow_day(&g, 20000) && g.days == 2);                /* years switched off are one day */
+}
+
+static void test_levels_have_a_daily_limit(void) {
+    level_t l = { 0 };
+    unsigned ups = 0;
+    ASSERT_EQ(level_now(&l), 1);
+    for (int i = 0; i < 500; i++) ups += level_earn(&l, EARN_HUG, 9000);
+    ASSERT_EQ(l.points, LEVEL_A_DAY);
+    ASSERT_EQ(ups, 1);
+    (void)level_earn(&l, EARN_FEED, 9001);
+    ASSERT_EQ(l.points, LEVEL_A_DAY + EARN_FEED);
+}
+
+static void test_it_grows_up_with_its_level(void) {
+    level_t l = { 0 };
+    uint16_t child = 0, grown = 0;
+    for (uint16_t d = 1; d < 3000; d++) {
+        (void)level_earn(&l, 1000, d);
+        if (!child && level_age(&l) == AGE_CHILD) child = d;
+        if (!grown && level_age(&l) == AGE_GROWN) grown = d;
     }
-    ASSERT_EQ(grow_age(&g), AGE_GROWN);
-    ASSERT_EQ(g.days, 20);
-    (void)grow_day(&g, 20000, &older);                              /* years switched off are one day */
-    ASSERT_EQ(g.days, 21);
+    ASSERT_EQ(child, 3);
+    ASSERT_EQ(grown, 10);
+    ASSERT_EQ(level_now(&l), LEVEL_MOST);
+    ASSERT_EQ(level_part(&l), 100);
+}
+
+static void test_a_pet_from_before_levels_keeps_its_age(void) {
+    level_t l;
+    level_from_days(&l, &(grow_t){ .days = 1 });
+    ASSERT_EQ(level_age(&l), AGE_BABY);
+    level_from_days(&l, &(grow_t){ .days = 4 });
+    ASSERT_EQ(level_now(&l), LEVEL_CHILD);
+    level_from_days(&l, &(grow_t){ .days = 12 });
+    ASSERT_EQ(level_now(&l), LEVEL_GROWN);
 }
 
 int main(void) {
@@ -116,6 +142,9 @@ int main(void) {
     test_care_makes_it_better();
     test_switched_off_it_never_dies();
     test_a_new_one_keeps_the_settings();
-    test_it_grows_up_with_the_days();
+    test_a_day_together_counts_once();
+    test_levels_have_a_daily_limit();
+    test_it_grows_up_with_its_level();
+    test_a_pet_from_before_levels_keeps_its_age();
     TEST_RETURN();
 }

@@ -149,16 +149,35 @@ void life_again(life_t *l, pet_t *p, uint32_t born) {
     *l = (life_t){ .born = born };
 }
 
-age_t grow_age(const grow_t *g) {
-    return g->days >= AGE_GROWN_DAY ? AGE_GROWN : g->days >= AGE_CHILD_DAY ? AGE_CHILD : AGE_BABY;
-}
-
-bool grow_day(grow_t *g, uint16_t day, bool *older) {
-    *older = false;
+bool grow_day(grow_t *g, uint16_t day) {
     if (g->days && g->last == day) return false;
-    const age_t was = grow_age(g);
     g->last = day;
     if (g->days < 9999u) g->days++;
-    *older = grow_age(g) != was;
     return true;
+}
+
+int level_now(const level_t *l) {
+    const int n = 1 + l->points / (int)LEVEL_POINTS;
+    return n > LEVEL_MOST ? LEVEL_MOST : n;
+}
+
+unsigned level_part(const level_t *l) { return level_now(l) == LEVEL_MOST ? 100u : l->points % LEVEL_POINTS * 100u / LEVEL_POINTS; }
+
+age_t level_age(const level_t *l) {
+    const int n = level_now(l);
+    return n >= LEVEL_GROWN ? AGE_GROWN : n >= LEVEL_CHILD ? AGE_CHILD : AGE_BABY;
+}
+
+bool level_earn(level_t *l, unsigned points, uint16_t day) {
+    if (day && day != l->day) { l->day = day; l->today = 0; }
+    const unsigned room = l->today < LEVEL_A_DAY ? LEVEL_A_DAY - l->today : 0u;
+    if (points > room) points = room;
+    const int was = level_now(l);
+    l->today = (uint16_t)(l->today + points);
+    if (was < LEVEL_MOST) l->points = (uint16_t)(l->points + points);
+    return level_now(l) != was;
+}
+
+void level_from_days(level_t *l, const grow_t *g) {
+    *l = (level_t){ .points = (uint16_t)(LEVEL_POINTS * (g->days >= 10u ? LEVEL_GROWN - 1u : g->days >= 4u ? LEVEL_CHILD - 1u : 0u)) };
 }

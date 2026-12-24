@@ -27,12 +27,18 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
 
+## New in version 0.7
+
+![It turns into light, flickers between two shapes, and bursts into a bigger one with rings, hearts and confetti](../apps/nuggetpet/pictures/evolution.gif)
+
+- **It evolves.** Growing up is now a six-second show, with a rising tune and flickering lights.
+- **Levels.** Feeding, hugs, playing and talking earn points. It becomes a child at level 5 and grown up at level 15, and levels go on to 99. With good daily care that's about 4 days and 2 weeks.
+
+![A baby, a child and grown up, with their levels](../apps/nuggetpet/pictures/growing.png)
+
 ## New in version 0.6
 
-![A baby on day 1, a child on day 6, and grown up on day 21](../apps/nuggetpet/pictures/growing.png)
-
-- **It grows up.** It starts as a baby with a pacifier, is a child from day 4, and grown up from day 10. Its age is on the screen, and each step is a little party.
-- **A day only counts if the board was on that day,** so they are the days you spent together. After a star, a new baby starts on day 1.
+- **It grows up,** from a baby with a pacifier to a child to the grown-up character. After a star, a new baby starts again.
 - **The nugget really rolls** when you tilt the board, staying on the ground and turning as far as it travels.
 
 ## New in version 0.5
@@ -71,7 +77,7 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ## What it does
 
-- **A pet with feelings.** It gets hungry, bored and sleepy, and sick if nobody comes. Feed it, hug it, play with it. Tilt the board and it slides; shake it and it gets dizzy.
+- **A pet with feelings.** It grows from a baby as you look after it. It gets hungry, bored and sleepy, and sick if nobody comes. Feed it, hug it, play with it. Tilt the board and it slides; shake it and it gets dizzy.
 - **Internet radio.** Thirty stations, from lofi and K-pop to Vietnamese ballads and Christmas songs. The pet sings, and the song name scrolls underneath.
 - **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
 - **Game Boy.** Load a game you own, and use the phone as the controller.
@@ -147,7 +153,7 @@ No voice clips are included, so the pets chirp. The clips you add, and the code 
 
 ## Good to know
 
-- It's a hobby project, tried on one board. The newest parts have had the least use: growing up, getting sick and dying, the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
+- It's a hobby project, tried on one board. The newest parts have had the least use: levels and growing up, getting sick and dying, the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
 - No games are included. Use only games you own.
 - The stations belong to their broadcasters, and their addresses can change.
 

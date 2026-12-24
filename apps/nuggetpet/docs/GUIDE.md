@@ -32,22 +32,32 @@ One list: volume, radio, where the radio plays (speaker or headphones), alarm, g
 
 It remembers everything when switched off.
 
-### Growing up
+### Levels and growing up
 
-| Age | Days together |
+**Lv** and a small bar at the top left show its level and how far the next one is. Looking after it earns points:
+
+| Care | Points |
 |---|---|
-| Baby | 1 to 3 |
-| Child | 4 to 9 |
-| Grown up | from 10 |
+| Food | 8 |
+| Playing | 6 |
+| A hug | 3, or 1 when it's already very happy |
+| Talking to it | 8, or 2 when repeated right away |
+| Making it better when it's sick | 20 |
+| Each new day together | 15 |
 
-**Day N** at the top left is its age. A day counts when the board was switched on that day and knew the date, however long it was on. A pet from an older version starts as a baby too, but keeps its love. Change the days in `display/pet.h` (`AGE_CHILD_DAY`, `AGE_GROWN_DAY`).
+- A level takes **70 points**, and at most **100 points a day** count. The limit starts again at midnight, so it needs the right date.
+- It's a **baby** at first, a **child** from level 5 and **grown up** from level 15. The highest level is 99.
+- If it grows while it's asleep, it waits and evolves after waking up.
+- A pet from version 0.6 keeps its age: a child starts at level 5, a grown-up one at level 15. From older versions it starts as a baby at level 1. Love and settings stay.
+
+The numbers are in `display/pet.h` (`LEVEL_…`, `EARN_…`). To see it evolve without growing, send `E` to the display chip's USB port from any serial terminal.
 
 ### Getting sick, dying and starting again
 
 - **Sick:** after 24 hours without care while food or fun is at its lowest. That's about 29 hours for a pet that was full.
 - **Better:** four feeds or hugs, once food and fun are both at 30 or more. It's too weak to play.
-- **A star:** after 24 more hours of being sick. The screen shows how many days you had together. Press green (**Hug**) to start a new pet.
-- A new pet starts with no love. The settings, alarm, Wi-Fi, recordings and the place in the love notes stay.
+- **A star:** after 24 more hours of being sick. The screen shows its level and the days you had together. A day counts when the board was on that day. Press green (**Hug**) to start a new pet.
+- A new pet starts as a baby at level 1 with no love. The settings, alarm, Wi-Fi, recordings and the place in the love notes stay.
 - Only time when the board is **on and the pet is awake** counts. Switched off for 3 days or more, it comes back sick, but never as a star.
 
 **While it's off**, food and fun drop a point every 8 minutes, but not below 25, and it rests. After 20 hours or more it greets you with "I missed you!". This needs the clock, so if the time was lost, it happens once the clock is right again.

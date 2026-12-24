@@ -54,12 +54,23 @@ life_event_t life_minute(life_t *l, pet_t *p);   /* once a minute while switched
 void life_away(life_t *l, uint32_t minutes);
 bool life_care(life_t *l, const pet_t *p, result_t did);     /* true when that made it better */
 void life_again(life_t *l, pet_t *p, uint32_t born);         /* a new one; settings and the next love note stay */
-/* Growing up. A day counts when it was switched on that day, so these are the days spent together. */
+/* The days spent together: one counts when it was switched on that day. */
 typedef struct { uint16_t days, last; } grow_t;      /* last: the day it was, since 2000 */
+bool grow_day(grow_t *g, uint16_t day);          /* true on a new day */
+
+/* Levels come from looking after it, and decide when it grows up. */
+typedef struct { uint16_t points, today, day; } level_t;     /* today: how many of them were earned on `day` */
 typedef enum { AGE_BABY, AGE_CHILD, AGE_GROWN } age_t;
-#define AGE_CHILD_DAY 4u
-#define AGE_GROWN_DAY 10u
-age_t grow_age(const grow_t *g);
-bool grow_day(grow_t *g, uint16_t day, bool *older);   /* true on a new day; `older` when it also reached the next age */
+#define LEVEL_POINTS 70u         /* for each level */
+#define LEVEL_A_DAY  100u        /* no more than this in a day */
+#define LEVEL_MOST   99
+#define LEVEL_CHILD  5
+#define LEVEL_GROWN  15
+enum { EARN_FEED = 8, EARN_HUG = 3, EARN_HUG_AGAIN = 1, EARN_PLAY = 6, EARN_TALK = 8, EARN_TALK_AGAIN = 2, EARN_CURE = 20, EARN_DAY = 15 };
+int level_now(const level_t *l);
+unsigned level_part(const level_t *l);           /* how much of the next level is there, 0..100 */
+age_t level_age(const level_t *l);
+bool level_earn(level_t *l, unsigned points, uint16_t day);  /* true when it reached a new level; day 0: not known */
+void level_from_days(level_t *l, const grow_t *g);           /* a pet from when only the days counted */
 int pet_take_note(pet_t *p);                     /* full hearts: note 0..3 and start again; else -1 */
 #endif
