@@ -93,6 +93,22 @@ static void test_a_new_one_keeps_the_settings(void) {
     ASSERT_TRUE(!l.dead && l.born == 1234u && pet_valid(&p) && life_valid(&l));
 }
 
+static void test_it_grows_up_with_the_days(void) {
+    grow_t g = { 0 };
+    bool older;
+    ASSERT_TRUE(grow_day(&g, 9000, &older) && !older && g.days == 1);
+    ASSERT_TRUE(!grow_day(&g, 9000, &older) && g.days == 1);        /* the same day */
+    ASSERT_EQ(grow_age(&g), AGE_BABY);
+    for (uint16_t d = 9001; d < 9020; d++) {
+        (void)grow_day(&g, d, &older);
+        ASSERT_EQ(older, g.days == AGE_CHILD_DAY || g.days == AGE_GROWN_DAY);
+    }
+    ASSERT_EQ(grow_age(&g), AGE_GROWN);
+    ASSERT_EQ(g.days, 20);
+    (void)grow_day(&g, 20000, &older);                              /* years switched off are one day */
+    ASSERT_EQ(g.days, 21);
+}
+
 int main(void) {
     test_needs_run_down_over_hours();
     test_left_alone_it_gets_sick_then_dies();
@@ -100,5 +116,6 @@ int main(void) {
     test_care_makes_it_better();
     test_switched_off_it_never_dies();
     test_a_new_one_keeps_the_settings();
+    test_it_grows_up_with_the_days();
     TEST_RETURN();
 }

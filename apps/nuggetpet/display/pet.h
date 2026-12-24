@@ -54,5 +54,12 @@ life_event_t life_minute(life_t *l, pet_t *p);   /* once a minute while switched
 void life_away(life_t *l, uint32_t minutes);
 bool life_care(life_t *l, const pet_t *p, result_t did);     /* true when that made it better */
 void life_again(life_t *l, pet_t *p, uint32_t born);         /* a new one; settings and the next love note stay */
+/* Growing up. A day counts when it was switched on that day, so these are the days spent together. */
+typedef struct { uint16_t days, last; } grow_t;      /* last: the day it was, since 2000 */
+typedef enum { AGE_BABY, AGE_CHILD, AGE_GROWN } age_t;
+#define AGE_CHILD_DAY 4u
+#define AGE_GROWN_DAY 10u
+age_t grow_age(const grow_t *g);
+bool grow_day(grow_t *g, uint16_t day, bool *older);   /* true on a new day; `older` when it also reached the next age */
 int pet_take_note(pet_t *p);                     /* full hearts: note 0..3 and start again; else -1 */
 #endif

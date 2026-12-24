@@ -27,6 +27,14 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
 
+## New in version 0.6
+
+![A baby on day 1, a child on day 6, and grown up on day 21](../apps/nuggetpet/pictures/growing.png)
+
+- **It grows up.** It starts as a baby with a pacifier, is a child from day 4, and grown up from day 10. Its age is on the screen, and each step is a little party.
+- **A day only counts if the board was on that day,** so they are the days you spent together. After a star, a new baby starts on day 1.
+- **The nugget really rolls** when you tilt the board, staying on the ground and turning as far as it travels.
+
 ## New in version 0.5
 
 ![Sick, a star, and back after a day away](../apps/nuggetpet/pictures/life.png)
@@ -139,7 +147,7 @@ No voice clips are included, so the pets chirp. The clips you add, and the code 
 
 ## Good to know
 
-- It's a hobby project, tried on one board. The newest parts have had the least use: getting sick and dying, the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
+- It's a hobby project, tried on one board. The newest parts have had the least use: growing up, getting sick and dying, the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
 - No games are included. Use only games you own.
 - The stations belong to their broadcasters, and their addresses can change.
 

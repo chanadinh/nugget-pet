@@ -148,3 +148,17 @@ void life_again(life_t *l, pet_t *p, uint32_t born) {
     p->next_note = was.next_note;
     *l = (life_t){ .born = born };
 }
+
+age_t grow_age(const grow_t *g) {
+    return g->days >= AGE_GROWN_DAY ? AGE_GROWN : g->days >= AGE_CHILD_DAY ? AGE_CHILD : AGE_BABY;
+}
+
+bool grow_day(grow_t *g, uint16_t day, bool *older) {
+    *older = false;
+    if (g->days && g->last == day) return false;
+    const age_t was = grow_age(g);
+    g->last = day;
+    if (g->days < 9999u) g->days++;
+    *older = grow_age(g) != was;
+    return true;
+}

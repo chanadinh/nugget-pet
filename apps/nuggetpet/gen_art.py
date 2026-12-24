@@ -243,6 +243,14 @@ def p_bolt():
     return img
 
 
+def p_pacifier():
+    img, d = canvas(26, 22)
+    ell(d, 13, 9, 11.5, 7.5, fill=(255, 238, 246, 255), outline=(196, 70, 120, 255), width=1.8)
+    ell(d, 13, 14.5, 5, 5, outline=(196, 70, 120, 255), width=2.2)
+    ell(d, 13, 9, 3.8, 3.4, fill=(255, 130, 180, 255), outline=(196, 70, 120, 255), width=1.4)
+    return img
+
+
 def p_star():
     img, d = canvas(18, 18)
     d.polygon([((9 + (8 if k % 2 == 0 else 2.6) * math.sin(k * math.pi / 4)) * S,
@@ -599,7 +607,7 @@ art += [("NUG_" + n, shrink(f())) for n, f in (
     ("ASLEEP", f_asleep), ("EAT", f_eat), ("CHEW", f_chew), ("LOVE", f_love), ("PLAY", f_play))]    # same order as FACES
 art += [("HEART", shrink(heart_shape(22, (255, 70, 100, 255), (120, 10, 40, 255)))),
         ("HEART_EMPTY", shrink(heart_shape(22, (70, 24, 48, 255), (140, 70, 100, 255)))),
-        ("BOWL", shrink(p_bowl())), ("Z", shrink(p_z())), ("MUSIC", shrink(p_note())), ("STAR", shrink(p_star())), ("CHIBI", shrink(p_chibi())), ("BOLT", shrink(p_bolt())),
+        ("BOWL", shrink(p_bowl())), ("Z", shrink(p_z())), ("MUSIC", shrink(p_note())), ("STAR", shrink(p_star())), ("PACIFIER", shrink(p_pacifier())), ("CHIBI", shrink(p_chibi())), ("BOLT", shrink(p_bolt())),
         ("TITLE", text([TITLE], 150, 36, 30)), ("TITLE_EN", text(["Princess"], 150, 36, 30)), ("TITLE_GOLD", text(["Cục vàng"], 150, 36, 30)), ("TITLE_GOLD_EN", text(["Gold nugget"], 150, 36, 30))]
 assert len(NOTES) == 4, "keep exactly four notes"
 art += [(f"NOTE_{i + 1}", text(n, 300, 150, 40)) for i, n in enumerate(NOTES)]

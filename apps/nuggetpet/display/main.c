@@ -331,20 +331,51 @@ static void stamp(int id, int cx, int bottom, int dw, int dh) {
     }
 }
 
-/* The same at its own size, turned by `angle` (radians) about its middle. */
-static void stamp_turned(int id, int cx, int bottom, float angle) {
-    const art_t *p = &art[id];
-    const int cy = bottom - p->h / 2, reach = (p->w + p->h) * 36 / 100 + 1;
-    const int32_t c = (int32_t)(cosf(angle) * 65536.0f), s = (int32_t)(sinf(angle) * 65536.0f);
+/* Her, or the nugget, as old as it is: a baby is mostly head. `turn` is in radians, clockwise. */
+static grow_t grow;
+static float  tall(void) { static const float t[2][3] = { { 0.60f, 0.80f, 1.0f }, { 0.58f, 0.79f, 1.0f } }; return t[pet.nugget][grow_age(&grow)]; }
+static void stamp_her(int face, int cx, int bottom, float wide, float high, float turn, bool dummy) {
+    const art_t *p = &art[face], *d = &art[ART_PACIFIER];
+    const age_t age = grow_age(&grow);
+    static const float heads[3] = { 0.76f, 0.88f, 1.0f }, bodies[3] = { 0.42f, 0.68f, 1.0f };
+    const int neck = pet.nugget ? p->h : 84;                 /* the row under her chin */
+    const float head = pet.nugget ? tall() : heads[age], low = pet.nugget ? head : bodies[age];
+    const int top = (int)((float)neck * head * high), all = top + (int)((float)(p->h - neck) * low * high);
+    static uint8_t  rows[160];                               /* for each row on screen: the one in the picture, */
+    static uint16_t steps[160];                              /* and how far a step to the side goes in it, in 1/256 */
+    if (all > 160 || top <= 0) return;
+    for (int y = 0; y < all; y++) {
+        const int row = y < top ? y * neck / top : neck + (y - top) * (p->h - neck) / (all - top);
+        const float past = y < top ? 0.0f : (float)(y - top) / 5.0f;                 /* the neck, not a step */
+        rows[y] = (uint8_t)(row < p->h ? row : p->h - 1);
+        steps[y] = (uint16_t)(256.0f / ((past >= 1.0f ? low : head + (low - head) * past) * wide));
+    }
+    const float cosine = cosf(turn), sine = sinf(turn);
+    int cy = bottom - all / 2;
+    if (pet.nugget) {                                        /* its lowest point stays on the ground: the round body or a foot */
+        const float body = 2.0f * cosine + sqrtf(53.0f * 53.0f * sine * sine + 46.0f * 46.0f * cosine * cosine);
+        const float foot = 27.0f * fabsf(sine) + 54.0f * cosine;
+        cy = bottom - (int)((body > foot ? body : foot) * head * high) - 2;
+    }
+    const int across = (int)((float)p->w * head * wide);
+    const int reach = fabsf(turn) > 0.01f ? (int)(sqrtf((float)(across * across + all * all)) / 2.0f) + 1 : (across > all ? across : all) / 2 + 1;
+    const int32_t c = (int32_t)(cosine * 65536.0f), n = (int32_t)(sine * 65536.0f);
     for (int y = -reach; y <= reach; y++) {
         if (cy + y < 0 || cy + y >= SCENE_H) continue;
         uint16_t *dst = &scene[(cy + y) * SCENE_W];
         for (int x = -reach; x <= reach; x++) {
             if (cx + x < 0 || cx + x >= SCENE_W) continue;
-            const int u = ((c * x + s * y) >> 16) + p->w / 2, v = ((c * y - s * x) >> 16) + p->h / 2;
-            if (u < 0 || u >= p->w || v < 0 || v >= p->h) continue;
-            const unsigned k = (unsigned)(v * p->w + u), a = alpha_at(p, k);
+            const int v = ((c * y - n * x) >> 16) + all / 2;
+            if (v < 0 || v >= all) continue;
+            const int u = ((((c * x + n * y) >> 8) * (int)steps[v]) >> 16) + p->w / 2, row = rows[v];
+            if (u < 0 || u >= p->w) continue;
+            const unsigned k = (unsigned)(row * p->w + u), a = alpha_at(p, k);
             if (a) dst[cx + x] = blend(dst[cx + x], p->palette[p->index[k]], a);
+            if (!dummy || age != AGE_BABY) continue;
+            const int du = u - (p->w - d->w) / 2, dv = row - 63;
+            if (du < 0 || du >= d->w || dv < 0 || dv >= d->h) continue;
+            const unsigned dk = (unsigned)(dv * d->w + du), da = alpha_at(d, dk);
+            if (da) dst[cx + x] = blend(dst[cx + x], d->palette[d->index[dk]], da);
         }
     }
 }
@@ -466,8 +497,12 @@ static void draw_outside(void) {
 
 static void draw_clock(void) {
     draw_outside();
-    if (!clock_ok) return;
     char s[16];
+    if (grow.days) {                                 /* its age, in the other corner */
+        snprintf(s, sizeof s, pet.english ? "Day %u" : "Ngày %u", grow.days);
+        scene_text(4 + (int)text_width(s, s + strlen(s)), 0, s, accent());
+    }
+    if (!clock_ok) return;
     snprintf(s, sizeof s, "%02u:%02u", today.hour, today.min);
     scene_text(250, 0, s, WHITE);
     static const char *const days[] = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
@@ -521,6 +556,8 @@ static uint32_t talk_at;
 static bool     talked;                  /* she knows about holding the button */
 
 static life_t   life;
+static bool     grew;                    /* it just did, and has not shown it yet */
+static uint32_t grew_at;
 
 static bool mouth_open(uint32_t now) {
     const uint32_t from = (now - talk_at) * 8u;
@@ -575,7 +612,9 @@ static void centered(int y, const char *s, uint16_t c) { scene_text((SCENE_W + (
 static void draw_strip(uint32_t now) {
     if (missed_at && now - missed_at >= MISSED_MS) missed_at = 0;
     if (better_at && now - better_at >= MISSED_MS) better_at = 0;
-    const char *const say = better_at ? (pet.english ? "All better! ♥" : "Khỏe lại rồi! ♥")
+    if (grew_at && now - grew_at >= MISSED_MS) grew_at = 0;
+    const char *const say = grew_at ? (grow_age(&grow) == AGE_GROWN ? (pet.english ? "All grown up! ♥" : "Lớn thật rồi! ♥") : pet.english ? "I'm bigger now! ♥" : "Lớn hơn rồi nè! ♥")
+                          : better_at ? (pet.english ? "All better! ♥" : "Khỏe lại rồi! ♥")
                           : missed_at ? (pet.english ? "I missed you! ♥" : "Nhớ quá đi! ♥")
                           : life.sick ? (pet.english ? "Sick: feed and hug me" : "Ốm rồi, ăn và ôm nhé") : NULL;
     if (!say) return;
@@ -655,7 +694,7 @@ static void draw_scene(uint32_t now) {
         x += (int)(7.0f * sinf((float)(now % 100000u) / 420.0f));
     }
     const float turn = react == R_DIZZY ? 0.16f * sinf((float)t / 190.0f)
-                     : react == R_NONE && !pet.asleep ? motion.at * (pet.nugget ? 0.036f : 0.004f) + (sings ? 0.07f * sinf((float)(now % 100000u) / 420.0f) : 0.0f) : 0.0f;    /* the nugget rolls, she leans */
+                     : react == R_NONE && !pet.asleep ? motion.at * (pet.nugget ? 1.0f / (48.0f * tall()) : 0.004f) + (sings ? 0.07f * sinf((float)(now % 100000u) / 420.0f) : 0.0f) : 0.0f;    /* the nugget rolls, she leans */
 
     if (talk == TALK_LISTEN) face = ART_FACE_HAPPY;
     if (talk == TALK_SPEAK) {
@@ -664,11 +703,17 @@ static void draw_scene(uint32_t now) {
         breath = open ? 0.03f : 0.0f;
     }
     if (pet.nugget) face += ART_NUG_HAPPY - ART_FACE_HAPPY;
-    if (!sings) shadow(x, 42 - lift);
+    const bool small = grow_age(&grow) != AGE_GROWN;
+    const bool strip = !sings && (life.sick || missed_at || better_at || grew_at);
+    if (strip) lift += 13;                               /* room for the words */
+    if (!sings && !strip) shadow(x, (int)(42.0f * (small ? tall() * 0.86f : 1.0f)) - lift);
     const int dw = (int)((float)art[face].w * (1.0f - breath)), dh = (int)((float)art[face].h * (1.0f + breath));
-    const int head = pet.nugget ? 52 : 34;
+    const int head = 150 - (int)((float)(150 - (pet.nugget ? 52 : 34)) * tall());
     if (react == R_DIZZY) dizzy_stars(x, head, t, false);
-    if (fabsf(turn) > 0.03f) stamp_turned(face, x, 150 - lift, turn);
+    if (small || fabsf(turn) > 0.03f) {
+        const bool quiet = talk != TALK_SPEAK && !sings && (react == R_NONE || react == R_DIZZY) && mood != MOOD_HUNGRY && mood != MOOD_SULKY;
+        stamp_her(face, x, 150 - lift, 1.0f - breath, 1.0f + breath, turn, quiet);
+    }
     else stamp(face, x, 150 - lift, dw, dh);
     if (react == R_DIZZY) dizzy_stars(x, head, t, true);
 
@@ -680,7 +725,8 @@ static void draw_scene(uint32_t now) {
         for (uint32_t i = 0; i < 3; i++) {
             const uint32_t age = (now + i * 900u) % 2700u;
             const int size = 8 + (int)(age * 14u / 2700u);
-            stamp(ART_Z, 192 + (int)(age / 60u), 62 - (int)(age / 50u), size, size);
+            const int in = (int)(70.0f * (1.0f - tall()));      /* nearer to a small one */
+            stamp(ART_Z, 192 - in + (int)(age / 60u), 62 + in - (int)(age / 50u), size, size);
         }
     if (talk == TALK_LISTEN) caption(pet.english ? "Listening..." : "Đang nghe...");
     if (screen == ON_ALARM) scene_text(SCENE_W - 6, 124, pet.english ? "Time to wake up!" : "Dậy thôi nào!", WHITE);
@@ -790,8 +836,9 @@ static void draw_opening(uint32_t now) {
             squash = left * (lift < 3.0f ? 0.13f : -0.03f) + 0.014f * sinf(s / 330.0f);
             if (t > LANDS_MS + 1000u) face = t % 1500u < 160u ? (pet.nugget ? ART_NUG_BLINK : ART_FACE_BLINK) : t > 3100u ? (pet.nugget ? ART_NUG_LOVE : ART_FACE_LOVE) : pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY;
         }
-        if (t >= LANDS_MS) shadow(128, 42 - (int)lift);
-        stamp(face, 128, 150 - (int)lift, (int)((float)art[face].w * (1.0f + squash)), (int)((float)art[face].h * (1.0f - squash)));
+        if (t >= LANDS_MS) shadow(128, (int)(42.0f * tall()) - (int)lift);
+        if (grow_age(&grow) != AGE_GROWN) stamp_her(face, 128, 150 - (int)lift, 1.0f + squash, 1.0f - squash, 0.0f, face == (pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY) || face == (pet.nugget ? ART_NUG_BLINK : ART_FACE_BLINK));
+        else stamp(face, 128, 150 - (int)lift, (int)((float)art[face].w * (1.0f + squash)), (int)((float)art[face].h * (1.0f - squash)));
         if (t > 2300u) floaters(ART_HEART, t - 2300u, 5);
     }
     st7789_set_window(32, 0, SCENE_W, SCENE_H);
@@ -1891,7 +1938,7 @@ static bool switch_off_empty(void) {
     if (audio_ok) i2s_audio_stop();
     for (unsigned i = 0; leds_ok && i < FWOG_LED_COUNT; i++) ws2812_set_color(i, 0, 0, 0);
     if (leds_ok) ws2812_process();
-    const bool saved = save_store(&pet, &alarm_set, seen_now(), &life);
+    const bool saved = save_store(&pet, &alarm_set, seen_now(), &life, &grow);
     learn_empty();
     DIAG("[battery] empty at %d mV, saved %d, switching off\n", cell_mv, saved);
     draw_low(true);
@@ -1925,7 +1972,7 @@ static bool life_changed(const life_t *was) {
 int main(void) {
     board_init();
     pet_new(&pet);
-    const bool remembered = save_load(&pet, &alarm_set, &last_seen, &life);
+    const bool remembered = save_load(&pet, &alarm_set, &last_seen, &life, &grow);
 
     screen_ok = screen_init();
     leds_ok = ws2812_init(pio0, 0u);
@@ -1947,6 +1994,7 @@ int main(void) {
     pet_t saved = pet, shown = pet;
     alarm_t alarm_saved = alarm_set;
     life_t life_saved = life;
+    uint16_t days_saved = grow.days;
     uint32_t start = to_ms_since_boot(get_absolute_time());
     press_at = start;
     uint32_t second_at = start, frame_at = start, led_at = start, saved_at = start, needy_at = start;
@@ -2026,6 +2074,12 @@ int main(void) {
                 if (screen != ON_PET) pet.asleep = slept;            /* that waits until she can be seen */
             }
             if (!life.born && clock_ok) life.born = clock_seconds();
+            bool older;
+            if (away_known && clock_ok && !life.dead && grow_day(&grow, (uint16_t)(clock_seconds() / 86400u), &older)) {
+                DIAG("[pet] day %u, age %d\n", grow.days, grow_age(&grow));
+                grew = grew || older;
+                save_now = true;
+            }
             if (!away_known && clock_ok) {
                 const int32_t gone = last_seen ? (int32_t)(clock_seconds() - last_seen) - (int32_t)(now / 1000u) : 0;
                 away_known = save_now = true;
@@ -2050,7 +2104,7 @@ int main(void) {
 
         bool redraw = false;
         if (battery_dead && !rec_active()) {
-            if (switch_off_empty()) { saved = pet; alarm_saved = alarm_set; life_saved = life; saves++; }
+            if (switch_off_empty()) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; saves++; }
             screen = ON_PET;
             redraw = true;
             light = -1;
@@ -2125,6 +2179,8 @@ int main(void) {
                 if (!star_at) { star_at = now | 1u; redraw = true; }
                 if (now - star_at >= 2000u && (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN))) {
                     life_again(&life, &pet, clock_ok ? clock_seconds() : 0);
+                    grow = (grow_t){ 0 };
+                    grew = false;
                     DIAG("[pet] a new one\n");
                     redraw = save_now = true;
                     needy_at = now;
@@ -2143,6 +2199,13 @@ int main(void) {
                 if (now - talk_at < heard_size / 8u + 150u) break;
                 talk = TALK_OFF;
                 start_react(R_HUG, 1200, now);               /* hearts */
+            }
+            if (grew && react == R_NONE && !pet.asleep && !missed_at) {
+                grew = false;
+                grew_at = now | 1u;
+                start_react(R_PLAY, MISSED_MS, now);
+                SAY(SAY_LOVE, snd_love);
+                break;
             }
             if (longed && react == R_NONE && !pet.asleep) {
                 longed = false;
@@ -2388,7 +2451,7 @@ int main(void) {
             if (screen == ON_ALARM && now - frame_at >= 40u) { frame_at = now; draw_scene(now); }
             if (screen == ON_PET && talk != TALK_LISTEN && now - frame_at >= 40u) {
                 frame_at = now;
-                if (life.dead) draw_star(now, clock_ok && life.born && clock_seconds() > life.born ? (long)((clock_seconds() - life.born) / 86400u) : 0);
+                if (life.dead) draw_star(now, grow.days);
                 else draw_scene(now);
                 if (shown.love != pet.love) draw_hearts();
                 if (shown.full != pet.full || shown.fun != pet.fun || shown.rest != pet.rest) draw_meters();
@@ -2421,12 +2484,12 @@ int main(void) {
         if (leaving) talk_stop();
         if (leaving && audio_ok) i2s_audio_stop();
         if (leaving && !rec_active()) learn_save();
-        if (!rec_active() && talk == TALK_OFF && (memcmp(&saved, &pet, sizeof pet) != 0 || memcmp(&alarm_saved, &alarm_set, sizeof alarm_set) != 0 || time_due || life_changed(&life_saved)) && (save_now || leaving || now - saved_at >= 60000u) &&
+        if (!rec_active() && talk == TALK_OFF && (memcmp(&saved, &pet, sizeof pet) != 0 || memcmp(&alarm_saved, &alarm_set, sizeof alarm_set) != 0 || time_due || life_changed(&life_saved) || days_saved != grow.days) && (save_now || leaving || now - saved_at >= 60000u) &&
             (!audio_ok || i2s_audio_is_idle())) {
             save_now = false;
             left = leaving;
             saved_at = now;
-            if (save_store(&pet, &alarm_set, seen_now(), &life)) { saved = pet; alarm_saved = alarm_set; life_saved = life; saves++; }
+            if (save_store(&pet, &alarm_set, seen_now(), &life, &grow)) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; saves++; }
             else DIAG("[nuggetpet] save failed\n");
         }
         stats_spent(SPENT_REST, time_us_32());

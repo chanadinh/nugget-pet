@@ -30,6 +30,7 @@ enum {
     ART_Z,
     ART_MUSIC,
     ART_STAR,
+    ART_PACIFIER,
     ART_CHIBI,
     ART_BOLT,
     ART_TITLE,

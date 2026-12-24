@@ -32,6 +32,16 @@ One list: volume, radio, where the radio plays (speaker or headphones), alarm, g
 
 It remembers everything when switched off.
 
+### Growing up
+
+| Age | Days together |
+|---|---|
+| Baby | 1 to 3 |
+| Child | 4 to 9 |
+| Grown up | from 10 |
+
+**Day N** at the top left is its age. A day counts when the board was switched on that day and knew the date, however long it was on. A pet from an older version starts as a baby too, but keeps its love. Change the days in `display/pet.h` (`AGE_CHILD_DAY`, `AGE_GROWN_DAY`).
+
 ### Getting sick, dying and starting again
 
 - **Sick:** after 24 hours without care while food or fun is at its lowest. That's about 29 hours for a pet that was full.

@@ -19,7 +19,7 @@ set_source_files_properties(display/game.c display/minigb_apu.c PROPERTIES COMPI
 # stdio off UART0, linked at the bootloader's 0x10021000 app offset, and
 # UF2/bin/map outputs. Every display app must call this.
 fwog_display_app(nuggetpet_display
-    VERSION 005
+    VERSION 006
     DESCRIPTION "Nugget pet: a chibi princess or a gold nugget with moods, love notes, radio, a voice recorder and settings")
 
 # The MP3 decoder is not our code and has to be fast.
@@ -35,5 +35,5 @@ target_compile_definitions(nuggetpet_main PRIVATE PICO_STACK_SIZE=0x1000)
 # generated source needs fwog_main_bsp's include path.
 fwog_embed_display_image(nuggetpet_main)
 fwog_main_app(nuggetpet_main
-    VERSION 005
+    VERSION 006
     DESCRIPTION "Nugget pet main app carrying the matching display firmware")
