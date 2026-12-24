@@ -4,3 +4,9 @@
 /voice_princess/
 /display/voice.c
 /display/princess.c
+
+# Your own music is not for sharing here.
+/songs/
+*.mp3
+*.m4a
+*.flac

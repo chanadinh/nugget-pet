@@ -12,13 +12,13 @@ textarea::placeholder{color:var(--q)}#n{text-align:right;color:var(--q);font-siz
 button{width:100%;margin-top:.7rem;padding:.95rem;border:0;border-radius:1rem;background:var(--a);color:#32140a;font:inherit;font-weight:700}
 button:disabled{opacity:.45}.r{display:flex;align-items:center;gap:1rem}
 input[type=time]{font:inherit;font-size:1.5rem;padding:.5rem .8rem;border:2px solid var(--a);border-radius:.8rem;background:var(--f);color:#fff;color-scheme:dark}
-select,input[type=password],input[type=text]{box-sizing:border-box;width:100%;margin-top:.7rem;padding:.8rem;border:2px solid var(--a);border-radius:.8rem;background:var(--f);color:#fff;font:inherit}input::placeholder{color:var(--q)}#nw,#hs{display:none}#hs p{margin:.8rem 0 0;font-size:1rem}
+select,input[type=password],input[type=text]{box-sizing:border-box;width:100%;margin-top:.7rem;padding:.8rem;border:2px solid var(--a);border-radius:.8rem;background:var(--f);color:#fff;font:inherit}input::placeholder{color:var(--q)}#nw,#ot{display:none}#sv div{display:flex;align-items:center;gap:.8rem;margin-top:.5rem}#sv span{flex:1;overflow-wrap:anywhere}#sv button{width:auto;margin:0;padding:.5rem 1.1rem;background:var(--d);color:#fff}#ot p{margin:.8rem 0 0;font-size:1rem}
 input[type=checkbox]{width:1.6rem;height:1.6rem;accent-color:var(--a)}label{display:flex;align-items:center;gap:.5rem}
 .s{min-height:1.5rem;margin:.6rem 0 0;color:#fff}:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}.g button{margin:0}.k{display:flex;justify-content:space-between;margin-top:.8rem}
 .k button{width:3.2rem;height:3.2rem;margin:0;padding:0;border-radius:50%;border:3px solid #fff6}
 #ring{display:none;margin:1rem 0;padding:1rem;border-radius:1rem;background:var(--a);color:#32140a}#ring b{font-size:1.3rem}#ring button{background:#32140a;color:#fff}
-#pad{display:none;position:fixed;inset:0;background:#3e183c;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#lg{float:right;width:auto;margin:.3rem 0 0 1rem;padding:.4rem 1rem;font-size:.95rem;background:var(--d);color:#fff}#pad{display:none;position:fixed;inset:0;background:#3e183c;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #pad *{touch-action:none}#pad>div{position:absolute}
 #d{left:max(1.2rem,env(safe-area-inset-left));bottom:20%;width:10rem;height:10rem}
 #d i{position:absolute;background:var(--f);border:2px solid var(--a);box-sizing:border-box;width:34%;height:34%;border-radius:.7rem;font-style:normal;display:grid;place-items:center;color:var(--q)}
@@ -30,16 +30,14 @@ input[type=checkbox]{width:1.6rem;height:1.6rem;accent-color:var(--a)}label{disp
 #l{position:absolute;top:5.4rem;width:100%;margin:0;text-align:center}
 .c{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}.c button{margin:0;padding:.95rem 0}.c button:last-child{grid-column:1/-1}.c [aria-pressed=true]{box-shadow:0 0 0 3px #3e183c,0 0 0 6px #fff}
 </style></head><body><main>
-<h1 id="who">Công chúa ♥</h1><p id="h" role="status">Đang kết nối…</p>
+<button id="lg" lang="en">English</button><h1 id="who">Công chúa ♥</h1><p id="h" role="status">Đang kết nối…</p>
 <div class="m"><span>No</span><i><b id="full"></b></i><u id="full_"></u><span>Vui</span><i><b id="fun"></b></i><u id="fun_"></u><span>Khỏe</span><i><b id="rest"></b></i><u id="rest_"></u></div>
 <div id="ring" role="alert"><b>Báo thức đang reo!</b><button id="z">Ngủ thêm 5 phút</button><button id="x">Tắt báo thức</button></div>
 <h2>Chăm sóc</h2>
 <div class="g"><button data-c="p1">Cho ăn</button><button data-c="p2">Ôm</button><button data-c="p3">Chơi</button><button data-c="p0" id="sl">Đi ngủ</button></div>
 <div id="gm"><h2>Game Boy</h2><button data-c="g1">Mở game và tay cầm</button></div>
-<h2>Đài phát thanh</h2><p id="rd" role="status"></p><select id="st" aria-label="Đài" disabled></select><button id="rb" disabled>Nghe đài</button><button id="rr" disabled>Ngẫu nhiên</button><button id="wf" style="background:var(--d);color:#fff" disabled>Chọn Wi-Fi có internet</button>
-<div id="nw"><select id="ws" aria-label="Wi-Fi"></select><input id="wp" type="password" maxlength="63" autocomplete="off" aria-label="Mật khẩu Wi-Fi" placeholder="Mật khẩu của Wi-Fi đó"><button id="wo">Lưu Wi-Fi</button></div><p class="s" id="wm" role="status"></p>
-<button id="hb" style="background:var(--d);color:#fff" disabled>Điểm phát từ điện thoại</button>
-<div id="hs"><p>Khi không có Wi-Fi ở nhà, đài sẽ dùng mạng của điện thoại. Lưu một lần, sau đó chỉ cần bật điểm phát.</p><input id="hn" type="text" maxlength="32" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Tên điểm phát" placeholder="Tên điểm phát (tên iPhone)"><input id="hp" type="password" maxlength="63" autocomplete="off" aria-label="Mật khẩu điểm phát" placeholder="Mật khẩu điểm phát"><p>Trên iPhone: vào Cài đặt, Điểm truy cập cá nhân, bật Tối đa hóa khả năng tương thích, và để màn hình đó mở đến khi có nhạc. Đài dùng khoảng 60 MB mỗi giờ.</p><button id="ho">Lưu điểm phát</button><button id="hx" style="background:var(--d);color:#fff">Quên điểm phát</button></div><p class="s" id="hm" role="status"></p>
+<h2>Đài phát thanh</h2><p id="rd" role="status"></p><select id="st" aria-label="Đài" disabled></select><button id="rb" disabled>Nghe đài</button><button id="rr" disabled>Ngẫu nhiên</button><button id="wf" style="background:var(--d);color:#fff" disabled>Thêm Wi-Fi có internet</button>
+<div id="nw"><select id="ws" aria-label="Wi-Fi"></select><div id="ot"><input id="wn" type="text" maxlength="32" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Tên Wi-Fi" placeholder="Tên Wi-Fi hoặc tên iPhone"><p>Điểm phát iPhone: vào Cài đặt, Điểm truy cập cá nhân, bật Tối đa hóa khả năng tương thích, và để màn hình đó mở đến khi có nhạc. Đài dùng khoảng 60 MB mỗi giờ.</p></div><input id="wp" type="password" maxlength="63" autocomplete="off" aria-label="Mật khẩu Wi-Fi" placeholder="Mật khẩu của Wi-Fi đó"><button id="wo">Lưu Wi-Fi</button></div><p class="s" id="wm" role="status"></p><div id="sv"></div>
 <h2>Màu đèn</h2>
 <div class="c"><button data-c="l1" style="background:#46c85a">Xanh</button><button data-c="l2" style="background:#ffd23c">Vàng</button><button data-c="l3" style="background:#f04646">Đỏ</button><button data-c="l4" style="background:var(--d);color:#fff">Tắt</button><button data-c="l0">Theo tâm trạng</button></div>
 <h2>Các nút trên máy</h2>
@@ -56,33 +54,41 @@ input[type=checkbox]{width:1.6rem;height:1.6rem;accent-color:var(--a)}label{disp
 <script>
 const $=i=>document.getElementById(i),t=$('t'),b=$('b'),enc=new TextEncoder(),MAX=160,BYTES=360;
 let on=false,busy=false,edited=false;
+// Vietnamese as written in the page, or English; this phone remembers which
+let en=false;try{en=localStorage.lang=='en'}catch(e){}
+const L=(v,e)=>en?e:v,EN={"No":"Food","Vui":"Fun","Khỏe":"Rest","Báo thức đang reo!":"The alarm is ringing!","Ngủ thêm 5 phút":"5 more minutes","Tắt báo thức":"Stop the alarm","Chăm sóc":"Take care","Cho ăn":"Feed","Ôm":"Hug","Chơi":"Play","Đi ngủ":"Sleep","Mở game và tay cầm":"Open the game and controls","Đài phát thanh":"Radio","Đài":"Station","Nghe đài":"Play the radio","Ngẫu nhiên":"Random station","Thêm Wi-Fi có internet":"Add a Wi-Fi with internet","Tên Wi-Fi":"Wi-Fi name","Tên Wi-Fi hoặc tên iPhone":"Wi-Fi name, or the iPhone's name","Điểm phát iPhone: vào Cài đặt, Điểm truy cập cá nhân, bật Tối đa hóa khả năng tương thích, và để màn hình đó mở đến khi có nhạc. Đài dùng khoảng 60 MB mỗi giờ.":"iPhone hotspot: open Settings, Personal Hotspot, turn on Maximize Compatibility, and keep that screen open until the music starts. The radio uses about 60 MB an hour.","Mật khẩu Wi-Fi":"Wi-Fi password","Mật khẩu của Wi-Fi đó":"Password of that Wi-Fi","Lưu Wi-Fi":"Save Wi-Fi","Màu đèn":"Light colour","Xanh":"Green","Vàng":"Yellow","Đỏ":"Red","Tắt":"Off","Theo tâm trạng":"Follow the mood","Các nút trên máy":"Buttons on the pet","Nút xám":"Gray button","Nút vàng":"Yellow button","Nút xanh lá":"Green button","Nút xanh dương":"Blue button","Nút đỏ":"Red button","Lời nhắn lên màn hình":"Send a note to the screen","Lời nhắn":"Note","Viết gì đó…":"Write something…","Gửi":"Send","Báo thức":"Alarm","Giờ báo thức":"Alarm time","Bật":"On","Lưu báo thức":"Save alarm","Thoát game":"Leave the game","Công chúa ♥":"Princess ♥","Đang kết nối…":"Connecting…"},words=[];
+{const w=document.createTreeWalker(document.body,4);for(let n;n=w.nextNode();){const k=n.data.trim();if(n.parentNode.id!='lg'&&EN[k])words.push([k,n.data,x=>n.data=x])}
+ for(const e of document.querySelectorAll('[aria-label],[placeholder]'))for(const a of['aria-label','placeholder']){const k=e.getAttribute(a);if(EN[k])words.push([k,k,x=>e.setAttribute(a,x)])}}
+function speak(){document.documentElement.lang=en?'en':'vi';for(const[k,v,put]of words)put(en?v.replace(k,EN[k]):v);$('lg').textContent=en?'Tiếng Việt':'English';$('lg').lang=en?'vi':'en'}
+speak();
+$('lg').onclick=()=>{en=!en;try{localStorage.lang=en?'en':'vi'}catch(e){}speak();for(const k of['s','w','wm'])$(k).textContent='';$('nw').style.display='none';drawn='';if(last)last.ok?show(last):lost();count()};
 // Only what the screen can draw (see gen_font.py)
 const V='aăâeêioôơuưy',ok=new Set('“”‘’…–—•♥Đđ \n');
 for(let c=33;c<127;c++)ok.add(String.fromCharCode(c));
 for(const v of V)for(const m of['','\u0300','\u0301','\u0303','\u0309','\u0323']){const c=(v+m).normalize('NFC');ok.add(c);ok.add(c.toUpperCase())}
 const clean=x=>[...x.normalize('NFC').replace(/[❤♡💕💖💗💘💙💚💛💜🧡🩷💞💓💝😍🥰😘]/gu,'♥').replace(/\u00a0/g,' ')].filter(c=>ok.has(c)).join('').replace(/\n{3,}/g,'\n\n').trim();
 function count(){const m=clean(t.value),n=[...m].length,long=n>MAX||enc.encode(m).length>BYTES;
- $('n').textContent=n+' / '+MAX+(long?' – dài quá':'');b.disabled=!on||busy||!n||long;$('a').disabled=!on||busy}
+ $('n').textContent=n+' / '+MAX+(long?L(' – dài quá',' – too long'):'');b.disabled=!on||busy||!n||long;$('a').disabled=!on||busy}
 async function ask(path,body){const c=new AbortController(),k=setTimeout(()=>c.abort(),7000);
  try{const r=await fetch(path,{method:body===undefined?'GET':'POST',body,signal:c.signal});return await r.json()}finally{clearTimeout(k)}}
 let ws,last=null,again=0,seen=0;
-function show(s){last=s;on=s.ok;const nug=!!(s.flags&8);document.documentElement.classList.toggle('nug',nug);$('who').textContent=document.title=nug?'Cục vàng ♥':'Công chúa ♥';const play=on&&s.screen==10,ring=on&&s.screen==9;
+function show(s){last=s;on=s.ok;const nug=!!(s.flags&8);document.documentElement.classList.toggle('nug',nug);$('who').textContent=document.title=nug?L('Cục vàng ♥','Gold nugget ♥'):L('Công chúa ♥','Princess ♥');const play=on&&s.screen==10,ring=on&&s.screen==9;
  for(const e of document.querySelectorAll('[data-c]'))e.disabled=!on||(e.dataset.c[0]=='p'&&[4,6,9,10].includes(s.screen))||(e.dataset.c=='g1'&&[4,6,9].includes(s.screen));
  for(const e of document.querySelectorAll('.c button'))e.setAttribute('aria-pressed',on&&e.dataset.c=='l'+s.light);
  $('ring').style.display=ring?'block':'none';$('pad').style.display=play?'block':'none';document.body.style.overflow=play?'hidden':'';if(!play)held.clear(),paint();
- if(!on)$('h').textContent='Đang chờ máy trả lời…';
+ if(!on)$('h').textContent=L('Đang chờ máy trả lời…','Waiting for the pet to answer…');
  else{for(const k of['full','fun','rest']){$(k).style.width=s[k]+'%';$(k+'_').textContent=s[k]}
-  const zz=s.flags&1;$('sl').textContent=zz?'Đánh thức':'Đi ngủ';$('gm').style.display=s.flags&2?'':'none';
-  $('h').textContent=zz?'Đang ngủ.':s.full<25?'Đang đói bụng.':s.fun<25?'Đang buồn, chơi với mình đi.':'Đang vui.';
-  if(s.flags&4)$('h').textContent+=' Báo thức sẽ reo lại.';
-  if(s.unread)$('h').textContent+=' Còn '+s.unread+' lời nhắn chưa đọc.';
+  const zz=s.flags&1;$('sl').textContent=zz?L('Đánh thức','Wake up'):L('Đi ngủ','Sleep');$('gm').style.display=s.flags&2?'':'none';
+  $('h').textContent=zz?L('Đang ngủ.','Sleeping.'):s.full<25?L('Đang đói bụng.','Hungry.'):s.fun<25?L('Đang buồn, chơi với mình đi.','Bored. Come and play.'):L('Đang vui.','Happy.');
+  if(s.flags&4)$('h').textContent+=L(' Báo thức sẽ reo lại.',' The alarm will ring again.');
+  if(s.unread)$('h').textContent+=L(' Còn '+s.unread+' lời nhắn chưa đọc.',' Unread notes: '+s.unread+'.');
   if(!edited){$('c').value=String(s.hour).padStart(2,'0')+':'+String(s.minute).padStart(2,'0');$('o').checked=!!s.on}}
- const R=s.radio||0,off=[4,5,9,10].includes(s.screen);$('rb').textContent=R>0?'Tắt đài':'Nghe đài';$('rr').disabled=$('rb').disabled=!on||(R<=0&&(!(s.home||s.spot)||off));$('wf').disabled=$('hb').disabled=$('ho').disabled=$('hx').disabled=!on||R>0||busy;$('hx').style.display=s.spot?'':'none';$('st').disabled=!on;if(document.activeElement!=$('st'))$('st').value=s.station;
+ const R=s.radio||0,off=[4,5,9,10].includes(s.screen);$('rb').textContent=R>0?L('Tắt đài','Stop the radio'):L('Nghe đài','Play the radio');$('rr').disabled=$('rb').disabled=!on||(R<=0&&(!s.home||off));$('wf').disabled=!on||R>0||busy;saved(s.homes||[],!on||R>0||busy);$('st').disabled=!on;if(document.activeElement!=$('st'))$('st').value=s.station;
  if(on&&!$('st').options.length&&!$('st').b){$('st').b=1;ask('/api/stations').then(l=>{$('st').replaceChildren(...l.map((n,i)=>new Option(n,i)));$('st').value=last.station}).catch(()=>{}).finally(()=>$('st').b=0)}
- $('rd').textContent=R==1?'Đang vào Wi-Fi '+(s.net||s.home)+'…':R==2?'Đang gọi đài…':R==3?'♫ '+(s.song||'Đang phát'):R==-1&&s.spot?'Không vào được Wi-Fi nào. Bật điểm phát trên điện thoại rồi thử lại nhé.':R==-1?'Không vào được Wi-Fi '+s.home+'. Kiểm tra lại mật khẩu nhé.':R==-2?'Đài không trả lời. Thử lại sau nhé.':s.home||s.spot?'Sẽ dùng Wi-Fi '+[s.home,s.spot].filter(x=>x).join(', nếu không có thì dùng ')+'.':'Chọn Wi-Fi có internet trước nhé.';
+ $('rd').textContent=R==1?L('Đang vào Wi-Fi ','Joining ')+(s.net||s.home)+'…':R==2?L('Đang gọi đài…','Calling the station…'):R==3?'♫ '+(s.song||L('Đang phát','Playing')):R==-1?((s.homes||[]).length>1?L('Không vào được Wi-Fi nào đã lưu. Nếu dùng điểm phát, bật nó lên rồi thử lại nhé.',"Couldn't join any saved Wi-Fi. If you use a hotspot, turn it on and try again."):L('Không vào được Wi-Fi '+s.home+'. Kiểm tra lại mật khẩu nhé.',"Couldn't join "+s.home+'. Check the password.')):R==-2?L('Đài không trả lời. Thử lại sau nhé.',"The station isn't answering. Try again later."):s.home?L('Sẽ dùng Wi-Fi ','Will use ')+(s.homes||[s.home]).join(L(' hoặc ',' or '))+'.':L('Chọn Wi-Fi có internet trước nhé.','Add a Wi-Fi with internet first.');
  count()}
 const tell=x=>{if(ws&&ws.readyState==1){ws.send(x);return true}};
-function lost(){on=false;show({...(last||{screen:0,flags:0}),ok:false});$('h').textContent='Mất kết nối. Lại gần máy và kiểm tra Wi-Fi nhé.'}
+function lost(){on=false;show({...(last||{screen:0,flags:0}),ok:false});$('h').textContent=L('Mất kết nối. Lại gần máy và kiểm tra Wi-Fi nhé.','Connection lost. Move closer and check your Wi-Fi.')}
 function join(){clearTimeout(again);if(document.hidden||(ws&&ws.readyState<2))return;
  const w=ws=new WebSocket('ws://'+location.host+'/ws');seen=Date.now();
  w.onmessage=e=>{seen=Date.now();show(JSON.parse(e.data))};
@@ -103,25 +109,25 @@ pad.onpointerdown=e=>{if(e.target.releasePointerCapture&&e.target!=$('q'))try{e.
 pad.onpointermove=e=>{if(held.has(e.pointerId))down(e)};
 for(const k of['pointerup','pointercancel'])addEventListener(k,e=>{held.delete(e.pointerId);paint()});
 pad.ontouchstart=e=>{if(e.target!=$('q'))e.preventDefault()};pad.oncontextmenu=e=>e.preventDefault();
-b.onclick=async()=>{const m=clean(t.value);busy=true;count();$('s').textContent='Đang gửi…';let r='T';
+b.onclick=async()=>{const m=clean(t.value);busy=true;count();$('s').textContent=L('Đang gửi…','Sending…');let r='T';
  try{r=(await ask('/api/note',m)).r}catch(e){}busy=false;
- if(r=='K'){t.value='';$('s').textContent='Đã gửi ♥'}else $('s').textContent=r=='F'?'Còn nhiều lời nhắn chưa đọc quá. Đọc bớt rồi gửi tiếp nhé.':'Chưa gửi được. Bấm gửi lại nhé.';count()};
+ if(r=='K'){t.value='';$('s').textContent=L('Đã gửi ♥','Sent ♥')}else $('s').textContent=r=='F'?L('Còn nhiều lời nhắn chưa đọc quá. Đọc bớt rồi gửi tiếp nhé.','Too many unread notes. Read some first, then send again.'):L('Chưa gửi được. Bấm gửi lại nhé.',"That didn't send. Press Send again.");count()};
 $('c').oninput=$('o').onchange=()=>{edited=true};
-$('a').onclick=async()=>{const v=$('c').value.split(':');if(v.length<2){$('w').textContent='Chọn giờ trước nhé.';return}
- busy=true;count();$('w').textContent='Đang lưu…';let r='T';
+$('a').onclick=async()=>{const v=$('c').value.split(':');if(v.length<2){$('w').textContent=L('Chọn giờ trước nhé.','Choose a time first.');return}
+ busy=true;count();$('w').textContent=L('Đang lưu…','Saving…');let r='T';
  try{r=(await ask('/api/alarm',(+$('o').checked)+' '+(+v[0])+' '+(+v[1]))).r}catch(e){}busy=false;
- if(r=='K'){edited=false;$('w').textContent=$('o').checked?'Đã đặt báo thức '+$('c').value+'. Nhớ đừng tắt máy nhé.':'Đã tắt báo thức.'}
- else $('w').textContent='Chưa lưu được. Bấm lại nhé.';count()};
+ if(r=='K'){edited=false;$('w').textContent=$('o').checked?L('Đã đặt báo thức '+$('c').value+'. Nhớ đừng tắt máy nhé.','Alarm set for '+$('c').value+". Don't switch the pet off."):L('Đã tắt báo thức.','The alarm is off.')}
+ else $('w').textContent=L('Chưa lưu được. Bấm lại nhé.',"That didn't save. Try again.");count()};
 $('st').onchange=()=>{tell('s'+$('st').value);$('st').blur()};$('rr').onclick=()=>tell('sr');$('rb').onclick=()=>tell(last.radio>0?'m0':'m1');
-$('wf').onclick=async()=>{busy=true;count();$('wf').disabled=true;$('wm').textContent='Đang tìm…';let l=[];try{l=(await ask('/api/wifi')).r}catch(e){}busy=false;$('wf').disabled=false;
- $('ws').replaceChildren(...l.map(n=>{const o=document.createElement('option');o.textContent=o.value=n;return o}));$('nw').style.display=l.length?'block':'none';$('wm').textContent=l.length?'':'Không thấy Wi-Fi nào. Thử lại nhé.';count()};
-$('wo').onclick=async()=>{const p=$('wp').value;if(p&&(p.length<8||!/^[ -~]+$/.test(p))){$('wm').textContent='Mật khẩu có ít nhất 8 ký tự, không dấu.';return}
- busy=true;count();let r='X';try{r=(await ask('/api/wifi',$('ws').value+'\n'+p)).r}catch(e){}busy=false;count();
- if(r=='K'){$('wp').value='';$('nw').style.display='none';$('wm').textContent='Đã lưu. Bấm nghe thử nhé.'}else $('wm').textContent='Chưa lưu được. Bấm lại nhé.'};
-$('hb').onclick=()=>{const o=$('hs').style.display!='block';$('hs').style.display=o?'block':'none';$('hm').textContent='';if(o)$('hn').value=last.spot||''};
-const spot=async(n,p)=>{busy=true;show(last);let r='X';try{r=(await ask('/api/spot',n+'\n'+p)).r}catch(e){}busy=false;show(last);
- if(r=='K'){$('hp').value='';$('hs').style.display='none';$('hm').textContent=n?'Đã lưu điểm phát ♥':'Đã quên điểm phát.'}else $('hm').textContent='Chưa lưu được. Bấm lại nhé.'};
-$('ho').onclick=()=>{const n=$('hn').value.trim(),p=$('hp').value;$('hm').textContent=!n||enc.encode(n).length>32?'Viết đúng tên điểm phát nhé.':p.length<8||!/^[ -~]+$/.test(p)?'Mật khẩu có ít nhất 8 ký tự, không dấu.':'';if(!$('hm').textContent)spot(n,p)};
-$('hx').onclick=()=>spot('','');
+$('wf').onclick=async()=>{busy=true;count();$('wf').disabled=true;$('wm').textContent=L('Đang tìm…','Searching…');let l=[];try{l=(await ask('/api/wifi')).r}catch(e){}busy=false;$('wf').disabled=false;
+ $('ws').replaceChildren(...l.map(n=>{const o=document.createElement('option');o.value=n;o.textContent=n+(knows(n)?L(' (đã lưu)',' (saved)'):'');return o}),new Option(L('Khác, gõ tên…','Other, type its name…'),''));hint();$('nw').style.display='block';$('wm').textContent=l.length?'':L('Không thấy Wi-Fi nào. Gõ tên hoặc thử lại nhé.','No Wi-Fi found. Type a name or try again.');count()};
+const knows=n=>(last.homes||[]).includes(n),pick=()=>$('ws').value||$('wn').value.trim(),hint=()=>{$('ot').style.display=$('ws').value?'none':'block';$('wp').placeholder=knows(pick())?L('Để trống nếu mật khẩu không đổi',"Leave empty if the password hasn't changed"):L('Mật khẩu của Wi-Fi đó','Password of that Wi-Fi')};$('ws').onchange=$('wn').oninput=hint;
+$('wo').onclick=async()=>{const p=$('wp').value,n=pick();if(!n||enc.encode(n).length>32){$('wm').textContent=L('Viết đúng tên Wi-Fi nhé.','Type the exact Wi-Fi name.');return}if(p&&(p.length<8||!/^[ -~]+$/.test(p))){$('wm').textContent=L('Mật khẩu có ít nhất 8 ký tự, không dấu.','The password needs at least 8 plain characters.');return}
+ busy=true;count();let r='X';try{r=(await ask('/api/wifi',n+'\n'+p)).r}catch(e){}busy=false;count();
+ if(r=='K'){$('wp').value=$('wn').value='';$('nw').style.display='none';$('wm').textContent=L('Đã lưu Wi-Fi này. Máy nhớ được 8 Wi-Fi.','Saved. The pet can remember 8 Wi-Fis.')}else $('wm').textContent=L('Chưa lưu được. Bấm lại nhé.',"That didn't save. Try again.")};
+let drawn='';
+function saved(l,off){const k=JSON.stringify(l);if(k!=drawn){drawn=k;$('sv').replaceChildren(...l.map(n=>{const d=document.createElement('div'),t=document.createElement('span'),b=document.createElement('button');
+ t.textContent='✓ '+n;b.textContent=L('Quên','Forget');b.setAttribute('aria-label',L('Quên Wi-Fi ','Forget ')+n);b.onclick=async()=>{if(!confirm(L('Quên Wi-Fi '+n+' và mật khẩu của nó?','Forget '+n+' and its password?')))return;busy=true;show(last);let r='X';try{r=(await ask('/api/forget',n)).r}catch(e){}busy=false;show(last);$('wm').textContent=r=='K'?L('Đã quên Wi-Fi ','Forgot ')+n+'.':L('Chưa quên được. Bấm lại nhé.',"That didn't work. Try again.")};
+ d.append(t,b);return d}))}for(const b of $('sv').querySelectorAll('button'))b.disabled=off}
 t.oninput=count;document.onvisibilitychange=()=>{if(document.hidden){held.clear();paint()}else join()};count();join();
 </script></body></html>

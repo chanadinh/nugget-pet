@@ -512,11 +512,13 @@ static void draw_alarm_time(uint32_t now) {
 /* What the radio says; the rest of it is further down. */
 static int      radio_does = 99;         /* RADIO_*; 99: the Wi-Fi module has not said */
 static char     station[NAME_TEXT + 1u], song[SONG_TEXT + 1u];
+static bool     songs_inside;            /* the songs kept on the gift, not a station */
+static const char *station_name(void) { return songs_inside ? (pet.english ? "Songs • No Wi-Fi" : "Nhạc • Không cần Wi-Fi") : station; }
 #define BAND 25                          /* the song's strip at the bottom of the scene */
 
 /* What is playing, along the bottom; it runs past when it is long. */
 static void draw_song(uint32_t now) {
-    const char *s = song[0] ? song : station;
+    const char *s = song[0] ? song : station_name();
     for (unsigned i = SCENE_W * (SCENE_H - BAND); i < SCENE_W * SCENE_H; i++) scene[i] = wall();
     static uint32_t since;
     static char shown_song[sizeof song];
@@ -875,6 +877,7 @@ static void radio_poll(uint32_t now) {
     if (radio_does != 99 && now - song_at > 10000u) {       /* the Wi-Fi module is gone */
         radio_does = 99;
         station[0] = song[0] = 0;
+        songs_inside = false;
         radio_new = true;
     }
     if (!tune_from) return;
@@ -895,6 +898,7 @@ static void on_song(const uint8_t *m, size_t length) {
     memcpy(last, m, length);
     last_size = length;
     radio_does = (int8_t)m[2];
+    songs_inside = m[3] == SONGS_STATION;
     memcpy(station, m + 5, m[4]);
     station[m[4]] = 0;
     memcpy(song, m + 5 + m[4], length - 5u - m[4]);
@@ -923,7 +927,7 @@ static void radio_text(int y, const char *s, uint16_t fg, int lines) {
 
 static void draw_radio(void) {
     const bool en = pet.english;
-    radio_text(58, station[0] ? station : en ? "One moment..." : "Chờ chút nhé...", WHITE, 1);
+    radio_text(58, station_name()[0] ? station_name() : en ? "One moment..." : "Chờ chút nhé...", WHITE, 1);
     const char *say = "";
     switch (radio_does) {
     case RADIO_JOINING:    say = en ? "Joining Wi-Fi..." : "Đang vào Wi-Fi..."; break;
@@ -932,6 +936,7 @@ static void draw_radio(void) {
     case RADIO_NO_WIFI:    say = en ? "Could not join the Wi-Fi" : "Không vào được Wi-Fi"; break;
     case RADIO_NO_STATION: say = en ? "The station does not answer" : "Đài không trả lời"; break;
     case RADIO_NO_HOME:    say = en ? "Choose a Wi-Fi on the phone page first" : "Chọn Wi-Fi trên trang điện thoại trước nhé"; break;
+    case RADIO_OFF:        if (songs_inside) say = song; break;
     default: break;
     }
     radio_text(108, say, accent(), 2);
@@ -1995,7 +2000,8 @@ int main(void) {
         switch (screen) {
         case ON_WELCOME:
             if (!opening_said && now - start >= JINGLE_MS + 60u) { opening_said = true; SAY(SAY_HELLO, snd_hello); }
-            if (pressed || red_tap || now - start >= OPENING_MS) { screen = ON_PET; redraw = true; }
+            /* Not by gray: it is what switches the board on, so it is still held down now. */
+            if ((pressed & (uint8_t)~FWOG_BTN_BIT(FWOG_BTN_GRAY)) || red_tap || now - start >= OPENING_MS) { screen = ON_PET; redraw = true; }
             break;
         case ON_PET: {
             if (red_tap) { talk_stop(); screen = ON_SETTINGS; row_at = row_top = 0; redraw = true; break; }

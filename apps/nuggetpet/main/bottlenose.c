@@ -10,6 +10,7 @@
 #include "notes.h"
 #include "radio.h"
 #include "weather.h"
+#include "songs.h"
 #include "starter.h"
 #include "tuner.h"
 #include "pico/stdio_usb.h"
@@ -53,6 +54,7 @@ static void set_wires(uint32_t now) {
 
 void bottlenose_init(void) {
     notes_init();
+    songs_init();
     fwog_link_rx_init(&from_display);
     uart_init(uart1, BAUD);
     irq_set_exclusive_handler(UART1_IRQ, on_rx);
@@ -255,7 +257,24 @@ static void pins_test(void) {
     DIAG("[pins] done\n");
 }
 
+/* The songs kept on the gift are a station too, before the first one of the module. They also
+ * take over when the radio cannot get on a Wi-Fi network. */
+static bool songs_here;                  /* that station is chosen */
+static bool songs_for_now;               /* only because there is no module */
+static bool songs_wanted;                /* they play, or will once the module has let go */
+static bool hoping;                      /* the radio was asked for and has not played yet */
+static uint32_t songs_tried;
+
+static void songs_choose(bool here, bool play) {
+    songs_here = here;
+    songs_for_now = false;
+    songs_wanted = here && play;
+    if (!songs_wanted) songs_stop();
+}
+
 static void radio_ask(bool on, uint32_t now) {
+    if (on) songs_choose(false, false);
+    hoping = on;
     radio_wanted = on;
     asked_at = now;
     uart_puts(uart1, on ? "@R 1\n" : "@R 0\n");
@@ -271,7 +290,24 @@ static void tune(const uint8_t *m, uint32_t now) {      /* a press on the gift *
     song_at = now - 1000u;               /* the answer, also when it is a repeat */
     if (m[1] == tuned) return;
     tuned = m[1];
-    if (m[2] == TUNE_ON || m[2] == TUNE_OFF) radio_ask(m[2] == TUNE_ON, now);
+    if (songs_count() && !songs_here && (!found || (m[2] == TUNE_PREVIOUS && song_size && !song[3]))) {
+        const bool plays = fast || radio_wanted;            /* on to the songs */
+        if (plays) radio_ask(false, now);
+        songs_choose(true, plays || m[2] == TUNE_ON || m[2] == TUNE_RANDOM);
+        songs_go(m[2] == TUNE_RANDOM ? (int)(time_us_32() % songs_count()) : 0);
+    } else if (songs_here) {
+        const unsigned at = songs_at(), all = songs_count();
+        if (m[2] == TUNE_ON || m[2] == TUNE_OFF) songs_choose(true, m[2] == TUNE_ON);
+        else if (m[2] == TUNE_RANDOM) {                     /* another one of them, and it plays */
+            songs_go((int)(all > 1u ? (at + 1u + time_us_32() % (all - 1u)) % all : 0u));
+            songs_choose(true, true);
+        } else if (!songs_go(m[2] == TUNE_NEXT ? (int)at + 1 : (int)at - 1)) {
+            songs_go(m[2] == TUNE_NEXT ? 0 : (int)all - 1);          /* also where they go on without Wi-Fi */
+            if (!found) return;
+            if (songs_wanted) radio_ask(true, now);    /* past the end: back to the radio */
+            else songs_choose(false, false);
+        }
+    } else if (m[2] == TUNE_ON || m[2] == TUNE_OFF) radio_ask(m[2] == TUNE_ON, now);
     else if (m[2] == TUNE_RANDOM) {      /* any station, and it plays */
         uart_puts(uart1, "@R 4\n");
         if (!fast) radio_ask(true, now);
@@ -301,16 +337,71 @@ static void take_song(const char *text, uint32_t now) {      /* "state station n
     }
     song_size = (unsigned)(5u + n + t);
     memcpy(song, next, song_size);
+    if (what == RADIO_PLAYING) hoping = false;
+    if (hoping && now - asked_at > 300u && ((what == RADIO_NO_WIFI && fast) || what == RADIO_NO_HOME)) {
+        hoping = false;
+        if (songs_count()) {
+            DIAG("[songs] no Wi-Fi: playing these instead\n");
+            radio_wanted = false;        /* the module lets go by itself */
+            asked_at = now;
+            songs_choose(true, true);
+        }
+    }
 }
 
 static void radio_over(void) {
     if (fast) set_speed(false);
-    tuner_stop();
+    if (!songs_on()) tuner_stop();
     radio_wanted = false;
 }
 
+static void say_beat(uint32_t now) {     /* the display's lights and her mouth follow it */
+    static uint32_t beat_told;
+    if (jack_on() && now - beat_told >= 40u && !fwog_link_uart_busy()) {
+        beat_told = now;
+        const uint8_t out[2] = { MSG_BEAT, (uint8_t)jack_loudness() };
+        fwog_link_uart_send_frame(out, sizeof out);
+    }
+    if (now - said_at >= 5000u) { said_at = now; tuner_say(); }
+}
+
+static void songs_poll(uint32_t now) {
+    if (!found && !fast && !songs_here && songs_count()) { songs_here = songs_for_now = true; }
+    if (found && songs_for_now) songs_choose(false, false);
+    if (songs_wanted && !songs_on() && !fast && !radio_wanted && now - songs_tried >= 200u) {
+        songs_tried = now;
+        songs_play();
+    }
+    if (songs_on()) {
+        load_spent(LOAD_WIFI);
+        songs_feed();
+        const bool plays = tuner_poll();
+        load_spent(LOAD_RADIO);
+        if (!plays) {
+            DIAG("[songs] stopped by the display\n");
+            songs_choose(true, false);
+        } else say_beat(now);
+    }
+    static unsigned told;
+    const unsigned is = songs_here ? 1u + 2u * songs_at() + 64u * songs_wanted : 0u;
+    if (is != told) { told = is; song_at = now - 1000u; }
+    if (songs_here && now - song_at >= 1000u && !fwog_link_uart_busy()) {
+        static uint8_t out[5u + SONG_TEXT];
+        const size_t n = strlen(songs_title());
+        song_at = now;
+        out[0] = MSG_SONG;
+        out[1] = tuned;
+        out[2] = songs_wanted ? RADIO_PLAYING : RADIO_OFF;
+        out[3] = SONGS_STATION;
+        out[4] = 0;
+        memcpy(out + 5, songs_title(), n);
+        fwog_link_uart_send_frame(out, 5u + n);
+    }
+}
+
 static void radio_poll(uint32_t now) {
-    if (song_size && now - song_at >= 1000u && !fwog_link_uart_busy()) {
+    songs_poll(now);
+    if (!songs_here && song_size && now - song_at >= 1000u && !fwog_link_uart_busy()) {
         song_at = now;
         song[1] = tuned;
         fwog_link_uart_send_frame(song, song_size);
@@ -338,13 +429,7 @@ static void radio_poll(uint32_t now) {
         snprintf(text, sizeof text, "@C %u\n", (unsigned)allowed);
         uart_puts(uart1, text);
     }
-    static uint32_t beat_told;
-    if (jack_on() && now - beat_told >= 40u && !fwog_link_uart_busy()) {
-        beat_told = now;
-        const uint8_t out[2] = { MSG_BEAT, (uint8_t)jack_loudness() };
-        fwog_link_uart_send_frame(out, sizeof out);
-    }
-    if (now - said_at >= 5000u) { said_at = now; tuner_say(); }
+    say_beat(now);
 }
 
 /* ---- the display ---- */
@@ -384,6 +469,7 @@ static void display_poll(uint32_t now) {
             tuner_jack(state[12] & 0x80u, state[12] & 15u);
             /* On the speaker the display does this itself. */
             if ((state[12] & 0x80u) && tuner_on() && radio_wanted && (state[7] == SCREEN_ALARM || state[7] == SCREEN_GAME)) radio_ask(false, now);
+            if ((state[12] & 0x80u) && songs_on() && (state[7] == SCREEN_ALARM || state[7] == SCREEN_GAME)) songs_choose(true, false);
             if (press_count && press_id && state[1] == press_id) press_over(true);
         }
     }
@@ -456,14 +542,18 @@ static void on_line(uint32_t now) {
         network_up = b != 0;
         module_free = c;
     } else if (!strcmp(line, "@R ok")) {
+        songs_choose(false, false);
         if (!fast && tuner_start()) { allowed_told = 0; allowed_at = now - 1000u; said_at = now; set_speed(true); }
         DIAG("[radio] on, waiting for music\n");
-    } else if (!strcmp(line, "@R new")) tuner_flush();
+    } else if (!strcmp(line, "@R new")) { if (fast) tuner_flush(); }
     else if (!strncmp(line, "@J ", 3)) take_song(line + 3, now);
     else if (!strcmp(line, "@R off")) {
         radio_over();
         DIAG("[radio] off\n");
-    } else if (sscanf(line, "@M %u", &a) == 1) radio_ask(a != 0, now);      /* pressed on the phone */
+    } else if (sscanf(line, "@M %u", &a) == 1) {      /* pressed on the phone */
+        if (!a && songs_here) songs_choose(true, false);
+        else radio_ask(a != 0, now);
+    }
     else if (!strncmp(line, "@N ", 3)) take_note(line + 3, now);
     else if (sscanf(line, "@A %u %u %u", &a, &b, &c) == 3) press_add(REMOTE_ALARM, a, b, c);
     else if (sscanf(line, "@P %u %u", &a, &b) == 2 && ((a >= REMOTE_PET && a <= REMOTE_RING) || a == REMOTE_LIGHT)) press_add(a, b, 0, 0);
@@ -500,6 +590,21 @@ static void check_for_command(uint32_t now) {
         else if (!strcmp(word, "RADIO 1")) radio_ask(true, now);
         else if (!strcmp(word, "RADIO 0")) radio_ask(false, now);
         else if (!strcmp(word, "RADIO")) tuner_say();
+        else if (!strcmp(word, "SONGS")) songs_say();
+        else if (!strcmp(word, "SONGS 1") || !strcmp(word, "SONGS 0")) {
+            if (word[6] == '1' && (fast || radio_wanted)) radio_ask(false, now);
+            if (songs_count() && (songs_here || word[6] == '1')) songs_choose(true, word[6] == '1');
+        }
+        else if (!strncmp(word, "SONGS PUT ", 10)) {        /* SONGS PUT <bytes>: see load_songs.py */
+            if (fast || radio_wanted) DIAG("[songs] refused: the radio is on\n");
+            else {
+                songs_choose(false, false);
+                songs_store(strtoul(word + 10, NULL, 10));
+                tail = head;                                /* what the module said meanwhile */
+                line_size = 0;
+                beat_at = to_ms_since_boot(get_absolute_time());
+            }
+        }
         else if (!strcmp(word, "LEVELS")) { weather_pause(); radio_levels(); }
         else if (!strncmp(word, "SWEEP ", 6)) { weather_pause(); radio_sweep((unsigned)strtoul(word + 6, NULL, 10) % 601u); }
         else if (!strcmp(word, "WEATHER")) weather_say();
@@ -578,7 +683,7 @@ void bottlenose_poll(void) {
     /* Not heard for a while: perhaps the display was not ready to set the wires, or the
      * module is waiting in its loading mode. One just started needs a few seconds. */
     static uint32_t patience = 3000u;
-    if (!found && now - wires_at >= patience) {
+    if (!found && !songs_on() && now - wires_at >= patience) {
         set_wires(now);
         patience = start_module() ? 12000u : 3000u;
         wires_at = to_ms_since_boot(get_absolute_time());

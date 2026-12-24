@@ -7,7 +7,7 @@
 | Processor | Program | Main files |
 |---|---|---|
 | Display RP2040 | the pet, screens, sound, games, alarm, recorder | `display/main.c`, `pet.c`, `music.c`, `game.c`, `rec.c`, `motion.c`, `learn.c`, `stats.c`, `who.c`, `glow.c` |
-| Main RP2040 | MP3 decoder, thermometer, and passing messages to and from the module | `main/bottlenose.c`, `tuner.c`, `weather.c`, `notes.c`, `jack.c`, `meter.c` |
+| Main RP2040 | MP3 decoder, thermometer, and passing messages to and from the module | `main/bottlenose.c`, `tuner.c`, `songs.c`, `weather.c`, `notes.c`, `jack.c`, `meter.c` |
 | ESP32-C6 | Wi-Fi, web page, radio stations | `module/gift/main.py`, `page.html` |
 
 The display program is carried inside the main one, which installs it over the link between them.
@@ -49,6 +49,7 @@ Commands for the **main** processor's USB port, each followed by Enter:
 |---|---|
 | `STATUS` | says whether the module, network and phones are there |
 | `RADIO 1` / `RADIO 0` / `RADIO` | plays / stops / describes the radio |
+| `SONGS`, `SONGS 1`, `SONGS 0` | lists / plays / stops the stored songs |
 | `WEATHER` | what the thermometer listener has heard |
 | `WEATHER 215 45` | shows a made-up 21.5 °C and 45% for 20 seconds |
 | `LEVELS`, `SWEEP <s>`, `HEAR <0 or 1> <hertz> <s>` | listen with the sub-GHz radios |
@@ -70,5 +71,5 @@ On the **display** processor's port, the letters `a y g b r` press gray, yellow,
 | What | Where |
 |---|---|
 | Pet, settings, alarm, recordings, secret sentence, battery log, game and its save | display processor's flash |
-| Unread notes | main processor's flash |
+| Unread notes and your songs | main processor's flash |
 | Wi-Fi passwords and last station | the module's file system |

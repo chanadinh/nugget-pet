@@ -27,6 +27,13 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
 
+## New in version 0.3
+
+- **Your own songs, without Wi-Fi.** About 25 minutes of your music, or 13 in better quality, stored on the board. It's a station like the others, and it takes over when there's no Wi-Fi.
+- **It remembers eight Wi-Fi networks** with their passwords and joins one that's nearby. A phone's hotspot is one of them.
+- **The phone page speaks English** as well as Vietnamese. Each phone keeps its own choice.
+- **The opening also plays when you switch on with gray.** Holding the button used to skip it.
+
 ## New in version 0.2
 
 ![The opening, the princess, one list of settings, the stats page, the battery page, and the gold nugget's colours](../apps/nuggetpet/pictures/new.png)
@@ -48,7 +55,7 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 - **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
 - **Game Boy.** Load a game you own, and use the phone as the controller.
 - **Alarm clock, voice recorder, talk-back game**, date and time, and outdoor temperature from an AcuRite wireless thermometer.
-- **Two characters, two languages** (English and Vietnamese). The phone page is in Vietnamese only for now, and a translation would be very welcome.
+- **Two characters, two languages** (English and Vietnamese), on the screen and on the phone page.
 
 ## The firmware
 
@@ -72,7 +79,7 @@ The chips, buses and pins are in the [hardware design](../apps/nuggetpet/docs/HA
 
 - MP3 decoding on a Cortex-M0+: 128 kbps stereo takes about 55% of one RP2040 at 200 MHz, with a hand-written multiply because the M0+ has no 32×32→64 instruction.
 - The two RP2040s share one 12.5 Mbaud serial link. One decodes the music and the other draws, sings and plays the sound at the same time.
-- The ESP32-C6 module runs MicroPython: it's the access point, web server and radio tuner in one 25 KB file.
+- The ESP32-C6 module runs MicroPython: it's the access point, web server and radio tuner in one 26 KB file.
 - Every picture is drawn by a Python script, [`gen_art.py`](../apps/nuggetpet/gen_art.py). No image files.
 
 ## Install it without building
@@ -112,13 +119,14 @@ Join the network called **Nugget** and open `http://192.168.4.1`. For radio, pic
 | Characters, names, notes, words | `gen_art.py` | `python3 gen_art.py` |
 | The voice | put clips in `voice_clips/` | `python3 gen_voice.py` |
 | Radio stations | `STATIONS` in `module/gift/main.py` | `python3 module/load_gift.py` |
+| Songs for playing without Wi-Fi | your own files | `python3 load_songs.py songs_folder` |
 | The phone page | `module/gift/page.html` | `python3 module/load_gift.py` |
 
 No voice clips are included, so the pets chirp. The clips you add, and the code made from them, are git-ignored, so they stay on your computer. On a Mac, `gen_princess.py say` makes the princess a voice from the Mac's own voices, for yourself only. If you record a real person, ask them first.
 
 ## Good to know
 
-- It's a hobby project, tried on one board. The newest parts have had the least use: the learned battery, switching off when empty, the secret sentence, headphones and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
+- It's a hobby project, tried on one board. The newest parts have had the least use: the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
 - No games are included. Use only games you own.
 - The stations belong to their broadcasters, and their addresses can change.
 

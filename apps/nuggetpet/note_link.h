@@ -22,6 +22,7 @@ enum { FLAG_ASLEEP = 1, FLAG_GAME = 2, FLAG_SNOOZE = 4, FLAG_NUGGET = 8 };
 #define SCREEN_GAME    10u      /* in MSG_STATE; the others are main.c's screen_t */
 #define MSG_SONG       0x39u    /* main -> display: type, last MSG_TUNE done, what the radio does (signed, see RADIO_*), station, length of its name, the name, the song. Every second */
 #define MSG_TUNE       0x3Au    /* display -> main: type, id, TUNE_*; repeated until MSG_SONG carries the id */
+#define SONGS_STATION  255u     /* the station number of the songs kept on the gift; no name comes with it */
 enum { TUNE_OFF, TUNE_ON, TUNE_NEXT, TUNE_PREVIOUS, TUNE_RANDOM };
 enum { RADIO_OFF, RADIO_JOINING, RADIO_CALLING, RADIO_PLAYING, RADIO_NO_WIFI = -1, RADIO_NO_STATION = -2, RADIO_NO_HOME = -3 };
 #define MSG_STATS      0x3Bu    /* main -> display, every second while its stats page is open: type, busy, most ever busy, MP3 (255: off), Wi-Fi module, weather, all in percent; KB of memory (2 bytes) and of flash (2) in use; 1 when the module runs; phones */

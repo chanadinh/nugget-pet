@@ -46,7 +46,7 @@ Neither RP2040 runs an operating system. Each has one loop that must never wait 
 | `0xFF2000` | what it has learned about the battery, 48 KB |
 | last 8 KB | the pet, settings and alarm, in two copies |
 
-**Main processor:** the program at the start, and unread notes from `0x7FD000`.
+**Main processor:** the program at the start, unread notes from `0x7FD000`, and your songs from `0x800000` to the end, then from `0x400000` to `0x7F0000`.
 
 The pet is stored in two places in turn, so losing power while saving can't lose it.
 
@@ -58,7 +58,7 @@ The commands are on the [front page](../../../.github/README.md#build-it). What 
 - `fw.py bootloader` puts the bootloader on the display chip. Once per board.
 - `fw.py flash nuggetpet` restarts the main chip in loading mode over USB, no button needed, and copies the file.
 
-After changing the code, raise the three-digit `VERSION` of the side you changed in [`CMakeLists.txt`](../CMakeLists.txt). The board reports it over USB as `FWOG main nuggetpet 002`.
+After changing the code, raise the three-digit `VERSION` of the side you changed in [`CMakeLists.txt`](../CMakeLists.txt). The board reports it over USB as `FWOG main nuggetpet 003`.
 
 ## Back up the original first
 

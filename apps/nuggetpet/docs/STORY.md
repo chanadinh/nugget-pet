@@ -63,7 +63,6 @@ The original was made for one person. This is the same firmware with one thing l
 
 ## Still open
 
-- An English phone page
 - A real thermometer
 - Hours-long radio listening
 - Installing the exact release file on a second board

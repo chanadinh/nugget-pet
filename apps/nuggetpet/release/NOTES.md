@@ -1,7 +1,7 @@
 > [!NOTE]
-> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence and headphones. Back your board up first.
+> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence, headphones, songs without Wi-Fi and switching between several Wi-Fi networks. Back your board up first.
 
-**New:** the princess, an opening, thirty stations and a random button, lights that follow the music, hotspot backup, a battery that learns itself, a stats page, one list of settings, a secret sentence, headphone output and a Maestro music meter.
+**New:** your own songs without Wi-Fi, eight remembered Wi-Fi networks, an English phone page, and the opening now also plays when you switch on with gray.
 
 Ready-made, no build tools needed. No recorded voices are included: the pets chirp.
 

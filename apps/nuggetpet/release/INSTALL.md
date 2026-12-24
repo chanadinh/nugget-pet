@@ -1,6 +1,6 @@
 # Installing Nugget pet
 
-> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence and headphones. Back your board up first.
+> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence, headphones, songs without Wi-Fi and switching between several Wi-Fi networks. Back your board up first.
 
 For the **FREE-WILi OG** only. This replaces the firmware the board came with.
 
@@ -69,6 +69,17 @@ python3 wifi_password.py
 ```
 
 Join the network **Nugget** and open `http://192.168.4.1`.
+
+## 5. Your own songs (optional)
+
+To play without Wi-Fi:
+
+```bash
+python3 -m pip install av numpy
+python3 tools/load_songs.py songs_folder
+```
+
+This overwrites what the maker's firmware kept in that part of the main chip, so do step 1 first. Use only music you own.
 
 ## Tell us how it went
 

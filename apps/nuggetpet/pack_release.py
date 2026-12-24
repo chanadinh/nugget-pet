@@ -23,6 +23,7 @@ def main(out, version):
         "nuggetpet_main.uf2": ROOT / "build/apps/nuggetpet/nuggetpet_main.uf2",
         "display_bootloader.uf2": ROOT / "build/apps/bl/bl_display.uf2",
         "tools/fw.py": ROOT / "tools/fw.py",
+        "tools/load_songs.py": APP / "load_songs.py",
         "module/load_gift.py": APP / "module/load_gift.py",
         "module/wifi_password.py": APP / "module/wifi_password.py",
         "module/gift/main.py": APP / "module/gift/main.py",

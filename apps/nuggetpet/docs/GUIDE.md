@@ -37,16 +37,29 @@ It remembers everything when switched off.
 1. Join the Wi-Fi network **Nugget** with the password you chose. The phone may warn that it has no internet. That's right: stay connected.
 2. Open `http://192.168.4.1`.
 
-You can look after the pet, press the gift's buttons, choose the lights, set or stop the alarm, control the radio, use a Game Boy pad, and send a note of up to 160 characters. Up to 8 unread notes are kept. The page is in Vietnamese for now.
+You can look after the pet, press the gift's buttons, choose the lights, set or stop the alarm, control the radio, use a Game Boy pad, and send a note of up to 160 characters. Up to 8 unread notes are kept. The button at the top switches between English and Vietnamese.
 
 ## Radio
 
-1. On the phone page, press **Chọn Wi-Fi có internet**, pick a 2.4 GHz network and type its password. The module stores it so you only do this once per place.
+1. On the phone page, press **Add a Wi-Fi with internet** (**Thêm Wi-Fi có internet**), pick a 2.4 GHz network and type its password. The module stores it so you only do this once per place.
 2. Press play on the phone or on the Radio page.
 
-**No home Wi-Fi?** Save your phone's hotspot on the phone page too. It's tried when the home network isn't found. An iPhone's hotspot needs "Maximize Compatibility" switched on, because the module only knows 2.4 GHz.
+It remembers eight networks and joins one that's nearby, starting with the last one that worked. **Forget** on the phone page removes one. A phone's hotspot is added the same way. If it isn't in the list, choose **Other** and type its name. An iPhone's hotspot needs "Maximize Compatibility" switched on, because the module only knows 2.4 GHz, and its screen kept open until the music starts.
 
 The lights flash with the music. It joins your Wi-Fi only while the radio is on. The alarm, a game, the recorder and the talk-back game stop the music, and it doesn't start again by itself.
+
+## Songs without Wi-Fi
+
+Put your own songs on the board, plugged in by USB:
+
+```bash
+python3 -m pip install av numpy pyserial
+python3 load_songs.py songs_folder
+```
+
+It reads MP3, M4A, WAV and FLAC, but not songs locked to a streaming subscription. About 25 minutes fit, or 13 with `--better`, and at most 31 songs. `--check` only says whether they fit. Loading replaces the songs that were there, and **the first time also overwrites what the maker's firmware kept in that part of the main chip's memory**, so back it up first. Use only music you own.
+
+The songs are a station called **Songs • No Wi-Fi**, just before the first one. Previous, Next and Random move between them, and going past either end returns to the radio. They also start by themselves when you press play and there's no Wi-Fi module, no saved network or none in reach. That last one takes 25 to 45 seconds.
 
 ## Alarm
 

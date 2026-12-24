@@ -75,6 +75,8 @@ void tuner_jack(bool on, int volume) {
 
 uint32_t tuner_allowed(void) { return eaten + sizeof in; }
 
+uint32_t tuner_eaten(void) { return eaten; }
+
 void tuner_bytes(const uint8_t *data, unsigned count) {
     if (!mp3) return;
     if (to + count > sizeof in) {

@@ -36,7 +36,7 @@ machine.enable_irq(_irq)
 import binascii, errno, gc, hashlib, json, network, os, select, socket
 
 NAME = 'Nugget'
-state = {'ok': False, 'radio': 0, 'home': '', 'spot': '', 'net': '', 'station': 0, 'song': ''}
+state = {'ok': False, 'radio': 0, 'home': '', 'homes': [], 'net': '', 'station': 0, 'song': ''}
 heard_at = None
 answer = None
 phones = []                             # open remote controls: [socket, bytes so far, last heard]
@@ -204,21 +204,16 @@ def serve(c):
             name, _, p = body.decode().partition('\n')
             if state['radio'] > 0 or not 0 < len(name.encode()) <= 32 or (p and not good(p, True)):
                 return reply(c, '{"r":"X"}')
-            with open('/home', 'w') as f:
-                f.write(name + '\n' + p)
-            state['home'] = name
+            if not p:                   # one it knows: the password stays
+                p = dict(homes()).get(name, '')
+            keep([(name, p)] + [n for n in homes() if n[0] != name])
             tell()
             return reply(c, '{"r":"K"}')
-        if path == b'/api/spot':        # the phone's own hotspot; no name forgets it
-            name, _, p = body.decode().partition('\n')
-            if state['radio'] > 0 or len(name.encode()) > 32 or (name and not good(p, True)):
+        if path == b'/api/forget':
+            name = body.decode()
+            if state['radio'] > 0 or name not in state['homes']:
                 return reply(c, '{"r":"X"}')
-            if name:
-                with open('/spot', 'w') as f:
-                    f.write(name + '\n' + p)
-            elif state['spot']:
-                os.remove('/spot')
-            state['spot'] = name
+            keep([n for n in homes() if n[0] != name])
             tell()
             return reply(c, '{"r":"K"}')
         if path == b'/api/alarm':
@@ -351,7 +346,7 @@ OFF, JOINING, CALLING, PLAYING, NO_WIFI, NO_STATION, NO_HOME = 0, 1, 2, 3, -1, -
 PINS = (0x60090044, 0x60090048, 0x60091594, 0x60091598)     # what pins 16 and 17 do
 home = network.WLAN(network.STA_IF)
 bag = []                                # stations the random button has left
-nets = []                               # what to join, in order: the home network, then the phone's hotspot
+nets = []                               # what to join, in order
 net = net_at = 0                        # which one now, and since when
 pins = None
 allowed = sent = 0
@@ -465,6 +460,37 @@ def saved(path):                        # (name, password) of a network, or None
         return None
 
 
+def plain(n):
+    return n.replace('\u2019', "'")
+
+
+def homes():                            # every network it knows, the last one that worked first
+    try:
+        with open('/homes') as f:
+            return [(n, p) for n, p in json.load(f)]
+    except (OSError, ValueError):       # from when there was only one
+        return [n for n in (saved('/home'), saved('/spot')) if n]
+
+
+def keep(l):                            # at most 8; written beside the old list, so losing power loses nothing
+    l = l[:8]
+    with open('/homes.new', 'w') as f:
+        json.dump(l, f)
+    os.rename('/homes.new', '/homes')
+    state['homes'] = [n[0] for n in l]
+    state['home'] = l[0][0] if l else ''
+
+
+def near():                             # the names of the networks around here
+    try:
+        dog.feed()
+        return [n[0] for n in home.scan()]
+    except OSError:
+        return []
+    finally:
+        dog.feed()
+
+
 def join(n):
     global net, net_at
     net, net_at = n, time.ticks_ms()
@@ -499,24 +525,28 @@ def radio_on():
     global link, pins, allowed, sent, tries, air_at, heard_at, nets
     if link:
         return
-    nets = [n for n in (saved('/home'), saved('/spot')) if n]
+    nets = []
+    for n, p in homes():                # an iPhone's name has a curly apostrophe, a keyboard may type the other
+        nets.append((n, p))
+        other = n.replace("'", '\u2019') if "'" in n else plain(n)
+        if other != n and len(other.encode()) <= 32:
+            nets.append((other, p))
     if not nets:
         return radio(NO_HOME)
-    if state['spot']:                   # an iPhone's name has a curly apostrophe, a keyboard may type the other
-        name, p = nets[-1]
-        other = name.replace("'", '\u2019') if "'" in name else name.replace('\u2019', "'")
-        if other != name and len(other.encode()) <= 32:
-            nets.append((other, p))
     say('@R ok')
     time.sleep_ms(20)                   # let it leave
     m = machine.mem32
     pins = [m[a] for a in PINS]
     link = machine.UART(1, 460800, tx=16, rx=17, txbuf=8192, rxbuf=2048)
     allowed = sent = tries = 0
-    air_at = heard_at = time.ticks_ms()
+    state['net'] = ''
     radio(JOINING)
     home.active(True)
     home.config(pm=network.WLAN.PM_NONE, reconnects=3)
+    if len(nets) > 1:                   # those that are here first; a hotspot may wake up later
+        here = near()
+        nets.sort(key=lambda n: n[0].encode() not in here)
+    air_at = heard_at = time.ticks_ms()
     join(0)
 
 
@@ -623,6 +653,8 @@ def play():                             # a little of the radio's work
                     give(len(b))
                     news_left -= len(b)
                 radio(PLAYING)
+                if nets[net][0] != state['home']:            # this one first, next time
+                    keep([nets[net]] + [n for n in homes() if plain(n[0]) != plain(nets[net][0])])
                 air_at = now
         for _ in range(6):
             if state['radio'] != PLAYING:
@@ -671,8 +703,8 @@ wait = select.poll()
 def run():
     micropython.kbd_intr(-1)
     network_on()
-    state['home'] = (saved('/home') or ('',))[0]
-    state['spot'] = (saved('/spot') or ('',))[0]
+    state['homes'] = [n[0] for n in homes()]
+    state['home'] = (state['homes'] or [''])[0]
     try:
         with open('/station') as f:
             state['station'] = int(f.read()) % len(STATIONS)
