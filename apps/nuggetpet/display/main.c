@@ -1494,12 +1494,33 @@ static void draw_stats(bool everything) {
 }
 
 /* ------------------------------------------------------------- settings -- */
-/* One list with everything: yellow and blue move, green opens or changes, gray is only for "less". */
-enum { ROW_VOLUME, ROW_RADIO, ROW_OUT, ROW_ALARM, ROW_GAME, ROW_VOICE, ROW_LIGHTS, ROW_WHO, ROW_WEAR,
-       ROW_KNOWN, ROW_LANGUAGE, ROW_STATS, ROW_OFF, ROWS };
-#define ROWS_SEEN 5
-#define ROW_Y(k)  (34 + (k) * 29)
-static int row_at, row_top;              /* the chosen one, and the first on screen */
+/* Four groups of at most four rows. Yellow and blue move, also into the next group; green opens or changes;
+ * gray goes to the next group, and is "less" on the volume. That is why no group starts with the volume. */
+enum { ROW_WHO, ROW_WEAR,
+       ROW_KNOWN,
+       ROW_RADIO, ROW_OUT, ROW_VOLUME, ROW_VOICE,
+       ROW_ALARM, ROW_GAME, ROW_LIGHTS,
+       ROW_LANGUAGE, ROW_STATS, ROW_OFF, ROWS };
+enum { GROUPS = 4 };
+static const uint8_t group_from[GROUPS + 1] = { ROW_WHO, ROW_RADIO, ROW_ALARM, ROW_LANGUAGE, ROWS };
+#define ROWS_SEEN 4
+#define ROW_Y(k)  (36 + (k) * 36)
+#define ROW_X     6
+#define ROW_WIDE  308
+#define ROW_HIGH  34
+static int row_at;                       /* the chosen one */
+static int group_of(int row) { int g = 0; while (row >= group_from[g + 1]) g++; return g; }
+
+/* A box with round corners. What is outside them stays as it is. */
+static void round_box(int x, int y, int w, int h, uint16_t c) {
+    static const uint8_t in[7] = { 7, 5, 3, 2, 1, 1, 0 };
+    for (int k = 0; k < 7; k++) {
+        st7789_fill_rect((uint16_t)(x + in[k]), (uint16_t)(y + k), (uint16_t)(w - 2 * in[k]), 1, c);
+        st7789_fill_rect((uint16_t)(x + in[k]), (uint16_t)(y + h - 1 - k), (uint16_t)(w - 2 * in[k]), 1, c);
+    }
+    st7789_fill_rect((uint16_t)x, (uint16_t)(y + 7), (uint16_t)w, (uint16_t)(h - 14), c);
+}
+static uint16_t card(void) { return blend(wall(), WHITE, 1); }
 
 static uint16_t row_value(int row, char *v, size_t size) {
     static const char *const light[2][5] = { { "Tâm trạng", "Xanh", "Vàng", "Đỏ", "Tắt" }, { "Her mood", "Green", "Yellow", "Red", "Off" } };
@@ -1511,48 +1532,92 @@ static uint16_t row_value(int row, char *v, size_t size) {
         if (pet.muted || !pet.volume) t = en ? "Off" : "Tắt";
         else { snprintf(v, size, "%u / 10", pet.volume); return WHITE; }
         break;
-    case ROW_RADIO: t = radio_does > 0 && radio_does != 99 ? (en ? "On  >" : "Đang bật  >") : ">"; break;
+    case ROW_RADIO: t = radio_does > 0 && radio_does != 99 ? (en ? "On" : "Đang bật") : ""; break;
     case ROW_OUT:   t = pet.headphones ? (en ? "Headphones" : "Tai nghe") : en ? "Speaker" : "Loa"; break;
     case ROW_ALARM:
-        if (alarm_set.on) { snprintf(v, size, "%02u:%02u  >", alarm_set.hour, alarm_set.min); return WHITE; }
-        t = en ? "Off  >" : "Tắt  >";
+        if (alarm_set.on) { snprintf(v, size, "%02u:%02u", alarm_set.hour, alarm_set.min); return WHITE; }
+        t = en ? "Off" : "Tắt";
         break;
-    case ROW_GAME:     t = game_ready() ? ">" : en ? "None yet" : "Chưa có"; break;
-    case ROW_VOICE:    snprintf(v, size, "%d / %d  >", rec_count(), REC_SLOTS); return WHITE;
+    case ROW_GAME:     t = game_ready() ? "" : en ? "None yet" : "Chưa có"; break;
+    case ROW_VOICE:    snprintf(v, size, "%d / %d", rec_count(), REC_SLOTS); return WHITE;
     case ROW_LIGHTS:
         snprintf(v, size, "%s", en && pet.nugget && !pet.light ? "Its mood" : light[en][pet.light]);
         return colour[pet.light];
     case ROW_WHO:      t = !pet.nugget ? (en ? "Princess" : "Công chúa") : en ? "Gold nugget" : "Cục vàng"; break;
     case ROW_WEAR:
-        if (level_now(&level) < outfit_level(OUTFIT_SANTA)) t = en ? "From Lv 2  >" : "Từ Lv 2  >";
-        else { snprintf(v, size, "%s  >", wardrobe[wearing()].name[en]); return WHITE; }
+        if (level_now(&level) < outfit_level(OUTFIT_SANTA)) t = en ? "From Lv 2" : "Từ Lv 2";
+        else { snprintf(v, size, "%s", wardrobe[wearing()].name[en]); return WHITE; }
         break;
-    case ROW_KNOWN:    t = lessons == WHO_LESSONS ? (en ? "Learned  >" : "Đã nhớ  >") : en ? "None  >" : "Chưa có  >"; break;
+    case ROW_KNOWN:    t = lessons == WHO_LESSONS ? (en ? "Set" : "Đã nhớ") : en ? "None" : "Chưa có"; break;
     case ROW_LANGUAGE: t = en ? "English" : "Tiếng Việt"; break;
-    case ROW_STATS:    t = ">"; break;
+    case ROW_STATS:    break;
     case ROW_OFF:      t = en ? "Hold red 6 s" : "Giữ đỏ 6 giây"; break;
     }
     snprintf(v, size, "%s", t);
     return WHITE;
 }
 
+static bool row_opens(int row) {         /* to a screen of its own */
+    return row == ROW_WEAR || row == ROW_KNOWN || row == ROW_RADIO || row == ROW_VOICE || row == ROW_ALARM || row == ROW_STATS || (row == ROW_GAME && game_ready())
+        ;
+}
+
 static void draw_row(int row) {
-    static const char *const name[2][ROWS] = {
-        { "Âm lượng", "Nghe đài", "Đài phát ra", "Báo thức", "Trò chơi", "Ghi âm", "Màu đèn", "Nhân vật", "Trang phục",
-          "Câu bí mật", "Ngôn ngữ", "Thông số máy", "Tắt máy" },
-        { "Volume", "Radio", "Radio sound", "Alarm", "Game", "Voice recorder", "Lights", "Character", "Outfit",
-          "Secret sentence", "Language", "Device stats", "Switch off" } };
-    if (row < row_top || row >= row_top + ROWS_SEEN) return;
-    const int y = ROW_Y(row - row_top);
+    static const struct { const char *name[2]; int icon; } what[ROWS] = {
+        [ROW_WHO]      = { { "Nhân vật", "Character" }, ART_I_WHO },
+        [ROW_WEAR]     = { { "Đồ mặc", "Outfit" }, ART_I_WEAR },
+        [ROW_KNOWN]    = { { "Câu bí mật", "Secret phrase" }, ART_I_KNOWN },
+        [ROW_RADIO]    = { { "Nghe đài", "Radio" }, ART_I_RADIO },
+        [ROW_OUT]      = { { "Đài phát ra", "Radio sound" }, ART_I_OUT },
+        [ROW_VOLUME]   = { { "Âm lượng", "Volume" }, ART_I_VOLUME },
+        [ROW_VOICE]    = { { "Ghi âm", "Voice recorder" }, ART_I_VOICE },
+        [ROW_ALARM]    = { { "Báo thức", "Alarm" }, ART_I_ALARM },
+        [ROW_GAME]     = { { "Trò chơi", "Game" }, ART_I_GAME },
+        [ROW_LIGHTS]   = { { "Màu đèn", "Lights" }, ART_I_LIGHTS },
+        [ROW_LANGUAGE] = { { "Ngôn ngữ", "Language" }, ART_I_LANGUAGE },
+        [ROW_STATS]    = { { "Thông số máy", "Device stats" }, ART_I_STATS },
+        [ROW_OFF]      = { { "Tắt máy", "Switch off" }, ART_I_OFF },
+    };
+    const int group = group_of(row_at);
+    if (group_of(row) != group) return;
+    const int y = ROW_Y(row - group_from[group]);
     const bool chosen = row == row_at;
-    const uint16_t bg = chosen ? dim() : wall();
-    char v[40];
-    const uint16_t c = row_value(row, v, sizeof v);
-    const char *n = name[pet.english][row];
-    st7789_fill_rect(0, (uint16_t)y, 5, 28, chosen ? accent() : bg);
-    st7789_fill_rect(5, (uint16_t)y, 303, 28, bg);
-    put_text(14, y - 3, n, n + strlen(n), chosen ? WHITE : accent(), bg);
-    put_text(300 - (int)text_width(v, v + strlen(v)), y - 3, v, v + strlen(v), c, bg);
+    const uint16_t bg = chosen ? dim() : card();
+    if (chosen) {
+        round_box(ROW_X, y, ROW_WIDE, ROW_HIGH, accent());
+        round_box(ROW_X + 2, y + 2, ROW_WIDE - 4, ROW_HIGH - 4, bg);
+    } else round_box(ROW_X, y, ROW_WIDE, ROW_HIGH, bg);
+    put(what[row].icon, ROW_X + 6, (unsigned)y + 3, 0, bg);
+    const char *n = what[row].name[pet.english];
+    put_text(ROW_X + 42, y - 1, n, n + strlen(n), WHITE, bg);
+    int right = ROW_X + ROW_WIDE - 10;
+    if (row_opens(row)) {                                    /* an arrow */
+        for (int k = 0; k < 6; k++) {
+            st7789_fill_rect((uint16_t)(right - 6 + k), (uint16_t)(y + 11 + k), 2, 2, accent());
+            st7789_fill_rect((uint16_t)(right - 6 + k), (uint16_t)(y + 21 - k), 2, 2, accent());
+        }
+        right -= 14;
+    }
+    if (row == ROW_VOLUME && pet.volume && !pet.muted) {     /* ten bars, growing */
+        for (int k = 0; k < 10; k++) {
+            const int h = 5 + k * 3 / 2;
+            st7789_fill_rect((uint16_t)(right - 98 + k * 10), (uint16_t)(y + 26 - h), 7, (uint16_t)h, k < pet.volume ? accent() : blend(bg, WHITE, 3));
+        }
+        return;
+    }
+    char v[48];
+    uint16_t c = row_value(row, v, sizeof v - 4u);
+    if (c == WHITE) c = chosen ? WHITE : RGB(224, 200, 222);
+    const int room = right - (ROW_X + 42 + (int)text_width(n, n + strlen(n))) - 10;
+    if ((int)text_width(v, v + strlen(v)) > room) {          /* too long: the end goes */
+        size_t e = strlen(v);
+        do {
+            do e--; while (e && ((uint8_t)v[e] & 0xC0u) == 0x80u);
+            while (e && v[e - 1] == ' ') e--;
+            memcpy(v + e, "…", sizeof "…");
+        } while (e && (int)text_width(v, v + strlen(v)) > room);
+    }
+    put_text(right - (int)text_width(v, v + strlen(v)), y - 1, v, v + strlen(v), c, bg);
 }
 
 static void draw_address(void) {
@@ -1563,7 +1628,7 @@ static void draw_address(void) {
 }
 
 static void draw_row_buttons(void) {
-    int less = -1, act = ART_L_OPEN;
+    int less = ART_L_GROUP, act = ART_L_OPEN;
     if (row_at == ROW_VOLUME) { less = ART_L_QUIET; act = ART_L_LOUD; }
     else if (row_at == ROW_OUT || row_at == ROW_LIGHTS || row_at == ROW_WHO || row_at == ROW_LANGUAGE) act = ART_L_CHANGE;
     else if (row_at == ROW_OFF || (row_at == ROW_GAME && !game_ready())) act = -1;
@@ -1613,32 +1678,50 @@ static void draw_wear_screen(void) {
     draw_wear_buttons();
 }
 
+/* The groups along the top; the open one also shows its name. */
+static void draw_tabs(void) {
+    static const char *const name[GROUPS][2] = { { "Bé cưng", "Pet" }, { "Âm thanh", "Sound" }, { "Tiện ích", "Extras" }, { "Máy", "Device" } };
+    st7789_fill_rect(0, 0, 252, 34, wall());
+    const int group = group_of(row_at);
+    int x = 4;
+    for (int g = 0; g < GROUPS; g++) {
+        const bool open = g == group;
+        const char *n = name[g][pet.english];
+        const int w = open ? 36 + (int)text_width(n, n + strlen(n)) : 32;
+        const uint16_t bg = open ? accent() : card(), ink = !open ? RGB(224, 200, 222) : pet.nugget ? INK : WHITE;
+        round_box(x, 3, w, 28, bg);
+        put(ART_TAB_PET + g, (unsigned)x + 2u, 3, ink, bg);
+        if (open) put_text(x + 28, 0, n, n + strlen(n), ink, bg);
+        x += w + 3;
+    }
+}
+
 static void draw_rows(void) {
-    for (int i = 0; i < ROWS_SEEN; i++) draw_row(row_top + i);
-    const int track = ROWS_SEEN * 29 - 1, h = track * ROWS_SEEN / ROWS;
-    st7789_fill_rect(312, ROW_Y(0), 4, (uint16_t)track, dim());
-    st7789_fill_rect(312, (uint16_t)(ROW_Y(0) + (track - h) * row_top / (ROWS - ROWS_SEEN)), 4, (uint16_t)h, accent());
+    const int group = group_of(row_at), count = group_from[group + 1] - group_from[group];
+    draw_tabs();
+    for (int i = 0; i < ROWS_SEEN; i++) {
+        if (i < count) draw_row(group_from[group] + i);
+        else st7789_fill_rect(0, (uint16_t)ROW_Y(i), ST7789_W, 36, wall());
+    }
     draw_row_buttons();
 }
 
 static void draw_settings_screen(void) {
     st7789_clear(wall());
-    const char *t = pet.english ? "Settings" : "Cài đặt";
-    put_text(14, 0, t, t + strlen(t), WHITE, wall());
     draw_settings_battery();
     draw_rows();
     draw_address();
 }
 
-static void row_move(int by) {
-    const int was = row_at, top = row_top;
-    row_at = (row_at + by + ROWS) % ROWS;
-    if (row_at < row_top) row_top = row_at;
-    if (row_at >= row_top + ROWS_SEEN) row_top = row_at - ROWS_SEEN + 1;
+static void row_go(int to) {
+    const int was = row_at;
+    row_at = to;
     if (!screen_ok) return;
-    if (top != row_top) draw_rows();
+    if (group_of(was) != group_of(to)) draw_rows();
     else { draw_row(was); draw_row(row_at); draw_row_buttons(); }
 }
+static void row_move(int by) { row_go((row_at + by + ROWS) % ROWS); }
+static void group_next(void) { row_go(group_from[(group_of(row_at) + 1) % GROUPS]); }
 
 static void centre_line(int y, const char *s, uint16_t fg) {
     st7789_fill_rect(0, (uint16_t)y, ST7789_W, FONT_HEIGHT, wall());
@@ -2623,7 +2706,7 @@ int main(void) {
             if ((pressed & (uint8_t)~FWOG_BTN_BIT(FWOG_BTN_GRAY)) || red_tap || now - start >= OPENING_MS) { screen = ON_PET; redraw = true; }
             break;
         case ON_PET: {
-            if (red_tap) { talk_stop(); screen = ON_SETTINGS; row_at = row_top = 0; redraw = true; break; }
+            if (red_tap) { talk_stop(); screen = ON_SETTINGS; redraw = true; break; }
             static uint32_t star_at;                             /* a press meant for something else does not count */
             if (!life.dead) star_at = 0;
             else {
@@ -2755,6 +2838,7 @@ int main(void) {
             if (radio_new) { radio_new = false; if (screen_ok) draw_row(ROW_RADIO); }
             if (pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW)) { row_move(-1); break; }
             if (pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE))   { row_move(1); break; }
+            if ((pressed & FWOG_BTN_BIT(FWOG_BTN_GRAY)) && row_at != ROW_VOLUME) { group_next(); break; }
             if (row_at == ROW_VOLUME) {
                 if (pressed & FWOG_BTN_BIT(FWOG_BTN_GRAY)) { if (pet.muted) pet.volume = 0; else if (pet.volume > 0) pet.volume--; pet.muted = 0; }
                 if (pressed & GREEN)                       { pet.muted = 0; if (pet.volume < 10) pet.volume++; }

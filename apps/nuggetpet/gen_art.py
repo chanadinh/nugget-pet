@@ -1053,6 +1053,120 @@ OUTFITS = [("SANTA", w_santa), ("EARS", w_ears), ("SHADES", w_shades), ("FLOWERS
            ("NONLA", w_nonla), ("WIZARD", w_wizard), ("WINGS", w_wings), ("CROWN", w_crown)] + [("N_" + n, lambda n=n: nug_look(n)) for n in LOOKS]
 
 
+# ---- the icons in Settings ----
+IW = (255, 255, 255, 255)
+
+
+def icon(color, draw):
+    """A coloured tile with a white sign on it."""
+    def make():
+        img, d = canvas(28, 28)
+        d.rounded_rectangle([S, S, 27 * S - 1, 27 * S - 1], radius=8 * S, fill=color + (255,))
+        d.rounded_rectangle([3 * S, 2 * S, 25 * S, 9 * S], radius=5 * S, fill=tuple(min(255, c + 22) for c in color) + (255,))
+        draw(d, color + (255,))
+        return img
+    return make
+
+
+def sign(draw):
+    def make():
+        img, d = canvas(28, 28)
+        draw(d, (0, 0, 0, 0))
+        return img
+    return make
+
+
+def i_heart(d, bg):
+    for x in (10.2, 17.8):
+        ell(d, x, 11.4, 4.6, 4.6, fill=IW)
+    d.polygon([(6 * S, 13.4 * S), (22 * S, 13.4 * S), (14 * S, 22.4 * S)], fill=IW)
+
+
+def i_who(d, bg):
+    ell(d, 14, 10, 4.4, 4.6, fill=IW); d.pieslice([6 * S, 15.4 * S, 22 * S, 29 * S], 180, 360, fill=IW)
+
+
+def i_wear(d, bg):
+    d.polygon([(p * S, q * S) for p, q in ((10, 6), (12, 8.4), (16, 8.4), (18, 6), (19, 11), (17, 13.4), (22, 22), (6, 22), (11, 13.4), (9, 11))], fill=IW)
+
+
+def i_known(d, bg):
+    arc(d, 14, 11.6, 4, 5, 180, 360, 2.2, IW); d.rounded_rectangle([7.5 * S, 12 * S, 20.5 * S, 22 * S], radius=2.4 * S, fill=IW)
+    ell(d, 14, 16, 1.6, 1.6, fill=bg); line(d, [(14, 16), (14, 19)], 1.6, bg)
+
+
+def i_note(d, bg):
+    ell(d, 9.6, 19, 3.2, 2.6, fill=IW); ell(d, 18.6, 17.4, 3.2, 2.6, fill=IW)
+    line(d, [(11.8, 19), (11.8, 8.6)], 2, IW); line(d, [(20.8, 17.4), (20.8, 7)], 2, IW); line(d, [(11.8, 8.6), (20.8, 7)], 3.4, IW)
+
+
+def i_radio(d, bg):
+    line(d, [(9, 9.4), (18, 5)], 1.6, IW); d.rounded_rectangle([5 * S, 9.6 * S, 23 * S, 21.6 * S], radius=2.4 * S, fill=IW)
+    ell(d, 10.4, 15.6, 3.2, 3.2, fill=bg); line(d, [(16, 13.4), (20.4, 13.4)], 1.7, bg); line(d, [(16, 17.6), (20.4, 17.6)], 1.7, bg)
+
+
+def i_out(d, bg):
+    arc(d, 14, 15, 7.4, 8, 180, 360, 2.2, IW)
+    for x in (7.4, 20.6):
+        d.rounded_rectangle([(x - 2.4) * S, 14.4 * S, (x + 2.4) * S, 21.6 * S], radius=2 * S, fill=IW)
+
+
+def i_volume(d, bg):
+    d.polygon([(p * S, q * S) for p, q in ((5.4, 11.4), (8.6, 11.4), (13, 7), (13, 21), (8.6, 16.6), (5.4, 16.6))], fill=IW)
+    arc(d, 13.6, 14, 4, 4.4, 305, 415, 2, IW); arc(d, 13.6, 14, 8, 8, 305, 415, 2, IW)
+
+
+def i_voice(d, bg):
+    d.rounded_rectangle([10.8 * S, 5 * S, 17.2 * S, 16 * S], radius=3.2 * S, fill=IW)
+    arc(d, 14, 13, 6.4, 5.6, 0, 180, 1.9, IW); line(d, [(14, 18.6), (14, 21.6)], 1.9, IW); line(d, [(10.6, 22), (17.4, 22)], 1.9, IW)
+
+
+def i_alarm(d, bg):
+    line(d, [(6.4, 9.6), (9.4, 6.6)], 2.4, IW); line(d, [(21.6, 9.6), (18.6, 6.6)], 2.4, IW)
+    ell(d, 14, 15, 7.4, 7.4, fill=IW); line(d, [(14, 15), (14, 10.8)], 1.8, bg); line(d, [(14, 15), (17, 16.6)], 1.8, bg)
+
+
+def i_game(d, bg):
+    d.rounded_rectangle([4.4 * S, 9 * S, 23.6 * S, 20 * S], radius=5 * S, fill=IW)
+    line(d, [(9.4, 12), (9.4, 17)], 1.9, bg); line(d, [(6.9, 14.5), (11.9, 14.5)], 1.9, bg); ell(d, 17, 16, 1.5, 1.5, fill=bg); ell(d, 20, 13, 1.5, 1.5, fill=bg)
+
+
+def i_lights(d, bg):
+    ell(d, 14, 11.6, 5.8, 5.8, fill=IW); d.rectangle([11.4 * S, 15 * S, 16.6 * S, 18.4 * S], fill=IW)
+    line(d, [(11.6, 20), (16.4, 20)], 1.6, IW); line(d, [(12.6, 22.4), (15.4, 22.4)], 1.6, IW)
+
+
+def i_language(d, bg):
+    ell(d, 14, 14, 8, 8, outline=IW, width=1.9); ell(d, 14, 14, 3.6, 8, outline=IW, width=1.6); line(d, [(6.4, 14), (21.6, 14)], 1.6, IW)
+
+
+def i_stats(d, bg):
+    for x, h in ((8, 6), (14, 14), (20, 10)):
+        d.rounded_rectangle([(x - 2.1) * S, (21.4 - h) * S, (x + 2.1) * S, 21.4 * S], radius=1.2 * S, fill=IW)
+
+
+def i_off(d, bg):
+    arc(d, 14, 15, 7, 7, 305, 595, 2.4, IW); line(d, [(14, 6.4), (14, 14)], 2.4, IW)
+
+
+def i_star(d, bg):
+    d.polygon([((14 + (9 if i % 2 == 0 else 4.2) * math.sin(i * math.pi / 5)) * S, (15 - (9 if i % 2 == 0 else 4.2) * math.cos(i * math.pi / 5)) * S) for i in range(10)], fill=IW)
+
+
+def i_gear(d, bg):
+    for k in range(8):
+        a = k * math.pi / 4
+        line(d, [(14 + 5 * math.cos(a), 14 + 5 * math.sin(a)), (14 + 8.4 * math.cos(a), 14 + 8.4 * math.sin(a))], 3.6, IW)
+    ell(d, 14, 14, 6.4, 6.4, fill=IW); ell(d, 14, 14, 2.6, 2.6, fill=bg)
+
+
+ICONS = [("WHO", icon((236, 84, 142), i_who)), ("WEAR", icon((176, 98, 220), i_wear)), ("KNOWN", icon((110, 104, 224), i_known)),
+         ("RADIO", icon((226, 72, 92), i_radio)), ("OUT", icon((70, 140, 226), i_out)), ("VOLUME", icon((38, 164, 156), i_volume)), ("VOICE", icon((224, 96, 60), i_voice)),
+         ("ALARM", icon((232, 154, 36), i_alarm)), ("GAME", icon((58, 160, 88), i_game)), ("LIGHTS", icon((214, 166, 30), i_lights)),
+         ("LANGUAGE", icon((60, 124, 214), i_language)), ("STATS", icon((86, 150, 110), i_stats)), ("OFF", icon((196, 52, 66), i_off)),
+         ("TAB_PET", sign(i_heart)), ("TAB_SOUND", sign(i_note)), ("TAB_MORE", sign(i_star)), ("TAB_DEVICE", sign(i_gear))]
+
+
 FACES = [("HAPPY", g_happy), ("BLINK", g_blink), ("HUNGRY", g_hungry), ("SULKY", g_sulky), ("SLEEPY", g_sleepy),
          ("ASLEEP", g_asleep), ("EAT", g_eat), ("CHEW", g_chew), ("LOVE", g_love), ("PLAY", g_play)]
 art = [("FACE_" + n, shrink(sticker(f()))) for n, f in FACES]
@@ -1066,6 +1180,7 @@ for i, (n, im) in enumerate(worn):                                     # no empt
         TRIM[n[4:]] = box[0], box[1] - 14
         worn[i] = n, im.crop(box)
 art += worn + [("GIFT", shrink(p_gift())), ("BADGE", shrink(p_badge()))]
+art += [(n if n.startswith("TAB_") else "I_" + n, shrink(f())) for n, f in ICONS]
 art += [("HEART", shrink(heart_shape(22, (255, 70, 100, 255), (120, 10, 40, 255)))),
         ("HEART_EMPTY", shrink(heart_shape(22, (70, 24, 48, 255), (140, 70, 100, 255)))),
         ("BOWL", shrink(p_bowl())), ("Z", shrink(p_z())), ("MUSIC", shrink(p_note())), ("STAR", shrink(p_star())), ("PACIFIER", shrink(p_pacifier())), ("CHIBI", shrink(p_chibi())), ("BOLT", shrink(p_bolt())),
@@ -1091,6 +1206,7 @@ LABELS = [  # name, words, width, height, largest letter size
     ("HELLO", "Chào", 140, 40, 34), ("HELLO_NAME", "Cục dàng!", 140, 40, 34),
     ("SETTINGS", "Cài đặt", 300, 44, 34), ("MORE_TITLE", "Thêm", 300, 44, 34), ("VOLUME", "Âm lượng", 150, 30, 22), ("MUTED", "Đã tắt tiếng", 150, 30, 22),
     ("OFF_HINT", "Giữ nút đỏ 6 giây để tắt máy", 300, 26, 18), ("CLOSE", "Bấm nút bất kỳ để đóng", 300, 26, 16),
+    ("GROUP", "Mục", 60, 24, 18),
     ("RANDOM", "Bất kỳ", 60, 24, 18), ("UP", "Lên", 60, 24, 18), ("DOWN", "Xuống", 60, 24, 18), ("OPEN", "Mở", 60, 24, 18), ("CHANGE", "Đổi", 60, 24, 18),
 ]
 art += [("L_" + n, text([t], w, h, big)) for n, t, w, h, big in LABELS]
@@ -1142,7 +1258,7 @@ ENGLISH = {  # the same words in English, by name
     "MUTED": "Sound is off",
     "OFF_HINT": "Hold red for 6 seconds to switch off",
     "CLOSE": "Press any button to close",
-    "RANDOM": "Random", "UP": "Up", "DOWN": "Down", "OPEN": "Open", "CHANGE": "Change",
+    "GROUP": "Group", "RANDOM": "Random", "UP": "Up", "DOWN": "Down", "OPEN": "Open", "CHANGE": "Change",
 }
 art += [("E_" + n, text([ENGLISH[n]], w, h, big)) for n, t, w, h, big in LABELS]        # same order
 
@@ -1215,7 +1331,7 @@ for name, im in art:
     a = ",".join(str(alpha[i] | alpha[i + 1] << 4) for i in range(0, len(alpha), 2))
     low = name.lower()
     defs.append(f"static const uint8_t {low}_a[] = {{{a}}};")
-    if name in ("TITLE", "TITLE_EN", "TITLE_GOLD", "TITLE_GOLD_EN") or (name in ("PERCENT", "COLON", "SLASH", *(f"{k}{i}" for i in range(10) for k in "DN")) or name.startswith(("NOTE_", "L_", "E_"))):
+    if name.startswith("TAB_") or name in ("TITLE", "TITLE_EN", "TITLE_GOLD", "TITLE_GOLD_EN") or (name in ("PERCENT", "COLON", "SLASH", *(f"{k}{i}" for i in range(10) for k in "DN")) or name.startswith(("NOTE_", "L_", "E_"))):
         rgb = "0, 0"
     else:
         colors, at = palette(im)

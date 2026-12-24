@@ -27,6 +27,12 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
 
+## New in version 0.9
+
+![The four groups of settings: Pet, Sound, Extras and Device](../apps/nuggetpet/pictures/settings.png)
+
+- **New settings.** Four groups with icons instead of one long list, so nothing scrolls. Gray jumps to the next group, and the volume is a row of bars.
+
 ## New in version 0.8
 
 ![Eighteen outfits, from a Santa hat at level 2 to a gold crown at level 40](../apps/nuggetpet/pictures/outfits.png)

@@ -9,7 +9,7 @@ The screen always shows what each button does. **Hold red for 6 seconds to switc
 | Page | Gray | Yellow | Green | Blue | Red |
 |---|---|---|---|---|---|
 | **Pet** | Sleep / Wake | Feed | Hug | Play (hold to talk) | Settings |
-| **Settings** | Quieter (on Volume) | Up | Louder, Change or Open | Down | Back |
+| **Settings** | Next group, or Quieter on Volume | Up | Louder, Change or Open | Down | Back |
 | **Stats** | | Previous page | | Next page | Back |
 | **Radio** | Random station | Previous | Play / Stop | Next | Back |
 | **Recorder** | Delete | Next | Record / Stop | Listen / Stop | Back |
@@ -19,7 +19,16 @@ The screen always shows what each button does. **Hold red for 6 seconds to switc
 
 ## Settings
 
-One list: volume, radio, where the radio plays (speaker or headphones), alarm, game, recorder, light colour, character, secret sentence, language, stats, and how to switch off. The bottom line shows the pet's Wi-Fi name and address.
+![The four groups of settings](../pictures/settings.png)
+
+| Group | What's in it |
+|---|---|
+| **Pet** | Character, outfit, secret phrase |
+| **Sound** | Radio, where it plays (speaker or headphones), volume, voice recorder |
+| **Extras** | Alarm, game, light colour |
+| **Device** | Language, stats, how to switch off |
+
+Gray jumps to the next group, except on the volume, where it means quieter. Yellow and blue move through the rows and on into the next group. An arrow means the row opens another page. Settings opens where you left it, until the board is switched off. The bottom line shows the pet's Wi-Fi name and address.
 
 ## Looking after the pet
 
@@ -54,7 +63,7 @@ The numbers are in `display/pet.h` (`LEVEL_…`, `EARN_…`). To see it evolve w
 
 ### Outfits
 
-Levels unlock things to wear. Open **Settings > Outfit** and use yellow and blue to look through them; what you see is what it wears. Locked ones are dark shapes with the level they need.
+Levels unlock things to wear. Open **Settings > Pet > Outfit** and use yellow and blue to look through them; what you see is what it wears. Locked ones are dark shapes with the level they need.
 
 | Level | Outfit | Level | Outfit |
 |---|---|---|---|
@@ -154,7 +163,7 @@ When the battery is empty it says so, saves everything and switches off. Plug it
 
 ## Secret sentence
 
-Only useful once you've added your own voice clips. Open **Secret sentence** in Settings and say the same short sentence four times. From then on, the princess uses the clips only after she hears you say it: hold blue on the pet page and speak. She keeps them for 10 minutes.
+Only useful once you've added your own voice clips. Open **Settings > Pet > Secret phrase** and say the same short sentence four times. From then on, the princess uses the clips only after she hears you say it: hold blue on the pet page and speak. She keeps them for 10 minutes.
 
 Five buttons, pressed within five seconds on the pet page, end it early: feed, hug, play, hug, feed. That's the example in the code, so change it in `her_code()` in `display/main.c`.
 
