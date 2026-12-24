@@ -58,7 +58,7 @@ The commands are on the [front page](../../../.github/README.md#build-it). What 
 - `fw.py bootloader` puts the bootloader on the display chip. Once per board.
 - `fw.py flash nuggetpet` restarts the main chip in loading mode over USB, no button needed, and copies the file.
 
-After changing the code, raise the three-digit `VERSION` of the side you changed in [`CMakeLists.txt`](../CMakeLists.txt). The board reports it over USB as `FWOG main nuggetpet 003`.
+After changing the code, raise the three-digit `VERSION` of the side you changed in [`CMakeLists.txt`](../CMakeLists.txt). The board reports it over USB as `FWOG main nuggetpet 004`.
 
 ## Back up the original first
 

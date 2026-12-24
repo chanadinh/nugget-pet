@@ -1,7 +1,7 @@
 > [!NOTE]
-> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence, headphones, songs without Wi-Fi and switching between several Wi-Fi networks. Back your board up first.
+> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks, and setting the clock or the city from a phone. Back your board up first.
 
-**New:** your own songs without Wi-Fi, eight remembered Wi-Fi networks, an English phone page, and the opening now also plays when you switch on with gray.
+**New:** the clock sets itself from a phone or the internet, and the weather for your city appears on the screen. Update the Wi-Fi module's files too: both need them.
 
 Ready-made, no build tools needed. No recorded voices are included: the pets chirp.
 

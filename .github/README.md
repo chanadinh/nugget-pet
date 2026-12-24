@@ -27,6 +27,11 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
 
+## New in version 0.4
+
+- **The clock sets itself**, from a phone that opens the page or from the internet, daylight saving included. Before, switching the board fully off could lose the time until a computer set it again.
+- **Today's weather over Wi-Fi.** Type a city on the phone page, and the temperature and sky appear under the date.
+
 ## New in version 0.3
 
 - **Your own songs, without Wi-Fi.** About 25 minutes of your music, or 13 in better quality, stored on the board. It's a station like the others, and it takes over when there's no Wi-Fi.
@@ -54,7 +59,7 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 - **Internet radio.** Thirty stations, from lofi and K-pop to Vietnamese ballads and Christmas songs. The pet sings, and the song name scrolls underneath.
 - **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
 - **Game Boy.** Load a game you own, and use the phone as the controller.
-- **Alarm clock, voice recorder, talk-back game**, date and time, and outdoor temperature from an AcuRite wireless thermometer.
+- **Alarm clock, voice recorder, talk-back game**, date and time, and the weather from the internet or an AcuRite wireless thermometer.
 - **Two characters, two languages** (English and Vietnamese), on the screen and on the phone page.
 
 ## The firmware
@@ -79,7 +84,7 @@ The chips, buses and pins are in the [hardware design](../apps/nuggetpet/docs/HA
 
 - MP3 decoding on a Cortex-M0+: 128 kbps stereo takes about 55% of one RP2040 at 200 MHz, with a hand-written multiply because the M0+ has no 32×32→64 instruction.
 - The two RP2040s share one 12.5 Mbaud serial link. One decodes the music and the other draws, sings and plays the sound at the same time.
-- The ESP32-C6 module runs MicroPython: it's the access point, web server and radio tuner in one 26 KB file.
+- The ESP32-C6 module runs MicroPython: it's the access point, web server, radio tuner, clock setter and weather reader in one 36 KB file.
 - Every picture is drawn by a Python script, [`gen_art.py`](../apps/nuggetpet/gen_art.py). No image files.
 
 ## Install it without building

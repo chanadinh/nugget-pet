@@ -48,6 +48,14 @@ It remembers eight networks and joins one that's nearby, starting with the last 
 
 The lights flash with the music. It joins your Wi-Fi only while the radio is on. The alarm, a game, the recorder and the talk-back game stop the music, and it doesn't start again by itself.
 
+## Weather
+
+On the phone page, under **Weather** (**Thời tiết**), type a city and press **Save city**. Add the country or region after a comma if there are several, like `Paris, Texas`. The page shows which place was found. An empty name removes it.
+
+The pet looks about once an hour. It joins a saved network for a few seconds when no phone is on its own network, or looks while the radio plays. So the first weather comes shortly after your phone leaves. It shows °C in Vietnamese and °F in English. A wireless thermometer goes first if there is one, and weather older than three hours disappears.
+
+The data comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0), which is free for non-commercial use and needs no account. It gets the city's name, its position to about a kilometre and your internet address, over a connection that isn't encrypted. Nothing is sent until someone types a city.
+
 ## Songs without Wi-Fi
 
 Put your own songs on the board, plugged in by USB:
@@ -65,7 +73,13 @@ The songs are a station called **Songs • No Wi-Fi**, just before the first one
 
 One daily alarm. It gets louder even when the pet is muted, and the lights brighten. It rings up to 6 times, 5 minutes apart. **It can't ring when the board is switched off.**
 
-Set the clock first, from a computer: `python3 set_clock.py`. It doesn't change by itself for daylight saving.
+The clock has to be right for this, and it sets itself:
+
+- **From a phone:** opening the phone page gives the pet the phone's time and time zone, with the next two daylight saving changes.
+- **From the internet:** once it knows a time zone and a Wi-Fi network, it asks `pool.ntp.org` when the clock was lost, and when the radio starts. It waits while a phone is on the pet's own network.
+- **From a computer:** `python3 set_clock.py` still works.
+
+A clock less than 20 seconds off is left alone.
 
 ## Game Boy
 

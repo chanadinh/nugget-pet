@@ -24,6 +24,7 @@
 #include "font.h"
 #include "fwog_display.h"
 #include "hardware/pio.h"
+#include "when.h"
 #include "note_link.h"
 #include "hardware/uart.h"
 #include "pet.h"
@@ -371,6 +372,22 @@ static void read_clock(void) {
                today.year >= 26u && today.wkday >= 1u && today.wkday <= 7u;
 }
 
+/* The time from a phone or the internet. The chip keeps its own unless it is really wrong. */
+static void clock_told(const uint8_t *m) {
+    mcp7940_time_t t;
+    memset(&t, 0, sizeof t);
+    t.year = m[1]; t.month = m[2]; t.date = m[3]; t.hour = m[4]; t.min = m[5]; t.sec = m[6]; t.wkday = m[7];
+    if (t.year < 26u) return;
+    read_clock();
+    if (clock_ok) {
+        const long off = when_seconds(t.year, t.month, t.date, t.hour, t.min, t.sec) -
+                         when_seconds(today.year, today.month, today.date, today.hour, today.min, today.sec);
+        if (off > -20 && off < 20 && t.wkday == today.wkday) return;
+        t.trim = today.trim;
+    }
+    DIAG("[clock] told the time: %s\n", mcp7940_write_time(&t) ? "set" : "NOT set");
+}
+
 static bool clock_input(int c) {         /* true when the character was for the clock */
     static char in[13];
     static unsigned n = sizeof in;
@@ -417,13 +434,25 @@ static void scene_text(int right, int y, const char *s, uint16_t fg) {
 static int outside_tenths;
 static uint8_t outside_humidity;
 static uint32_t outside_at;                 /* 0: nothing heard */
+/* The weather from the internet, when there is no thermometer. */
+static int sky_tenths;
+static uint8_t sky_kind;                         /* SKY_* */
+static uint32_t sky_at;                     /* 0: nothing heard */
 
 static void draw_outside(void) {
-    if (!outside_at || (int32_t)(to_ms_since_boot(get_absolute_time()) - outside_at) > 20000) return;
+    const uint32_t now = to_ms_since_boot(get_absolute_time());
+    const bool here = outside_at && (int32_t)(now - outside_at) <= 20000, net = sky_at && (int32_t)(now - sky_at) <= 200000;
+    if (!here && !net) return;
     char s[16];
-    const int t = pet.english ? outside_tenths * 9 / 5 + 320 : outside_tenths;
+    const int c = here ? outside_tenths : sky_tenths, t = pet.english ? c * 9 / 5 + 320 : c;
     snprintf(s, sizeof s, "%d°%c", (t + (t < 0 ? -5 : 5)) / 10, pet.english ? 'F' : 'C');
     scene_text(250, 75, s, RGB(130, 215, 255));
+    if (!here) {
+        static const char *const words[2][7] = { { "Nắng", "Quang", "Mây", "Sương", "Mưa", "Tuyết", "Dông" },
+                                                 { "Sunny", "Clear", "Cloudy", "Fog", "Rain", "Snow", "Storm" } };
+        scene_text(250, 100, words[pet.english ? 1 : 0][sky_kind - 1u], RGB(130, 215, 255));
+        return;
+    }
     if (outside_humidity > 100u) return;
     snprintf(s, sizeof s, "%u%%", outside_humidity);
     scene_text(250, 100, s, RGB(130, 215, 255));
@@ -1350,7 +1379,7 @@ static void tell_state(void) {
     if (!(uart_get_hw(FWOG_LINK_UART)->fr & UART_UARTFR_TXFE_BITS)) return;
     const uint8_t out[STATE_SIZE] = {
         MSG_STATE, remote_done, pet.full, pet.fun, pet.rest, pet.love,
-        (uint8_t)((pet.asleep ? FLAG_ASLEEP : 0) | (game_ready() ? FLAG_GAME : 0) | (snooze_at ? FLAG_SNOOZE : 0) | (pet.nugget ? FLAG_NUGGET : 0)),
+        (uint8_t)((pet.asleep ? FLAG_ASLEEP : 0) | (game_ready() ? FLAG_GAME : 0) | (snooze_at ? FLAG_SNOOZE : 0) | (pet.nugget ? FLAG_NUGGET : 0) | (clock_ok ? 0 : FLAG_NO_CLOCK)),
         in_game ? SCREEN_GAME : (uint8_t)screen, alarm_set.on, alarm_set.hour, alarm_set.min, pet.light,
         (uint8_t)((pet.muted ? 0 : pet.volume) | (pet.headphones ? 0x80 : 0)) };
     if (!state_due && now - told_at < 2000u && !memcmp(out, told, sizeof out)) return;
@@ -1378,7 +1407,12 @@ static bool from_main(const uint8_t *m, size_t length) {
         outside_tenths = (int16_t)(m[1] | m[2] << 8);
         outside_humidity = m[3];
         outside_at = to_ms_since_boot(get_absolute_time()) | 1u;
-    } else if (length == STATS_SIZE && m[0] == MSG_STATS) {
+    } else if (length == 4u && m[0] == MSG_SKY && m[3] >= SKY_CLEAR && m[3] <= SKY_STORM) {
+        sky_tenths = (int16_t)(m[1] | m[2] << 8);
+        sky_kind = m[3];
+        sky_at = to_ms_since_boot(get_absolute_time()) | 1u;
+    } else if (length == 8u && m[0] == MSG_TIME) clock_told(m);
+    else if (length == STATS_SIZE && m[0] == MSG_STATS) {
         memcpy(main_stats, m, STATS_SIZE);
         main_stats_at = to_ms_since_boot(get_absolute_time()) | 1u;
     } else if (length >= 5u && m[0] == MSG_SONG) on_song(m, length);

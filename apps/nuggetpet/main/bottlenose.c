@@ -555,6 +555,19 @@ static void on_line(uint32_t now) {
         else radio_ask(a != 0, now);
     }
     else if (!strncmp(line, "@N ", 3)) take_note(line + 3, now);
+    else if (!strncmp(line, "@T ", 3) && strlen(line) == 16u && strspn(line + 3, "0123456789") == 13u) {
+        uint8_t out[8] = { MSG_TIME };
+        for (unsigned i = 0; i < 6u; i++) out[1u + i] = (uint8_t)((line[3u + 2u * i] - '0') * 10 + line[4u + 2u * i] - '0');
+        out[7] = (uint8_t)(line[15] - '0');
+        fwog_link_uart_send_frame(out, sizeof out);
+    }
+    else if (!strncmp(line, "@O ", 3)) {
+        int tenths = 0;
+        if (sscanf(line + 3, "%d %u", &tenths, &a) == 2 && tenths > -900 && tenths < 700 && a >= SKY_CLEAR && a <= SKY_STORM) {
+            const uint8_t out[4] = { MSG_SKY, (uint8_t)tenths, (uint8_t)((uint16_t)tenths >> 8), (uint8_t)a };
+            fwog_link_uart_send_frame(out, sizeof out);
+        }
+    }
     else if (sscanf(line, "@A %u %u %u", &a, &b, &c) == 3) press_add(REMOTE_ALARM, a, b, c);
     else if (sscanf(line, "@P %u %u", &a, &b) == 2 && ((a >= REMOTE_PET && a <= REMOTE_RING) || a == REMOTE_LIGHT)) press_add(a, b, 0, 0);
     else if (sscanf(line, "@G %u", &a) == 1) {

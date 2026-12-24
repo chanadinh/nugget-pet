@@ -17,7 +17,7 @@
 #define MSG_WANT       0x38u    /* display -> main: type, id, 0 when it will not play, first sample it has no room for (4) */
 enum { REMOTE_PET = 1, REMOTE_BUTTON, REMOTE_GAME, REMOTE_RING, REMOTE_ALARM, REMOTE_LIGHT };
 #define LIGHTS         "NAWBX"  /* REMOTE_LIGHT's value: her mood, green, yellow, red, off */
-enum { FLAG_ASLEEP = 1, FLAG_GAME = 2, FLAG_SNOOZE = 4, FLAG_NUGGET = 8 };
+enum { FLAG_ASLEEP = 1, FLAG_GAME = 2, FLAG_SNOOZE = 4, FLAG_NUGGET = 8, FLAG_NO_CLOCK = 16 };
 #define SCREEN_ALARM   9u
 #define SCREEN_GAME    10u      /* in MSG_STATE; the others are main.c's screen_t */
 #define MSG_SONG       0x39u    /* main -> display: type, last MSG_TUNE done, what the radio does (signed, see RADIO_*), station, length of its name, the name, the song. Every second */
@@ -29,6 +29,9 @@ enum { RADIO_OFF, RADIO_JOINING, RADIO_CALLING, RADIO_PLAYING, RADIO_NO_WIFI = -
 #define STATS_SIZE     12u
 #define SCREEN_STATS   12u      /* in MSG_STATE */
 #define MSG_BEAT       0x3Cu    /* 25 a second while the radio plays, from the side that plays it to the other: type, loudness */
+#define MSG_TIME       0x3Du    /* main -> display: type, year, month, day, hour, minute, second, 1 Monday to 7 Sunday */
+#define MSG_SKY        0x3Eu    /* main -> display: type, tenths of a degree C low, high, SKY_*; from the internet, every minute */
+enum { SKY_CLEAR = 1, SKY_NIGHT, SKY_CLOUDS, SKY_FOG, SKY_RAIN, SKY_SNOW, SKY_STORM };
 #define NAME_TEXT      40u
 #define SONG_TEXT      120u
 #endif

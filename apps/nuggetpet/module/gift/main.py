@@ -7,6 +7,8 @@
 #        @M 1|0              radio on or off, pressed on the phone
 #        @R ok|off|new       answer to @R; new: another station from here on
 #        @J state number name song   the radio; the texts in hex, - for none. Also every 3 seconds
+#        @T yymmddhhmmssw     the time here; w: 1 Monday to 7 Sunday
+#        @O tenths sky           the weather outside: degrees C, what the sky does. Every minute
 #   in:  @S full fun rest love flags screen on hour minute unread light
 #        @R 1|0|2|3|4 radio on, off, next, previous, random     @C total: how much music it has room for
 #        @K saved   @F no room   @X not done   @W hex: a password   @Q: back to the console
@@ -36,7 +38,7 @@ machine.enable_irq(_irq)
 import binascii, errno, gc, hashlib, json, network, os, select, socket
 
 NAME = 'Nugget'
-state = {'ok': False, 'radio': 0, 'home': '', 'homes': [], 'net': '', 'station': 0, 'song': ''}
+state = {'ok': False, 'radio': 0, 'home': '', 'homes': [], 'net': '', 'station': 0, 'song': '', 'place': '', 'sky': 0, 'temp': 0}
 heard_at = None
 answer = None
 phones = []                             # open remote controls: [socket, bytes so far, last heard]
@@ -216,6 +218,13 @@ def serve(c):
             keep([n for n in homes() if n[0] != name])
             tell()
             return reply(c, '{"r":"K"}')
+        if path == b'/api/place':
+            name = ' '.join(body.decode().split())
+            if len(name.encode()) > 60 or any(ord(c) < 32 for c in name):
+                return reply(c, '{"r":"X"}')
+            place_is(name)
+            tell()
+            return reply(c, '{"r":"K"}')
         if path == b'/api/alarm':
             on, hour, minute = [int(x) for x in body.split()]
             if on in (0, 1) and 0 <= hour < 24 and 0 <= minute < 60:
@@ -269,10 +278,12 @@ def tell():                             # the state, to every open remote contro
             hang_up(p)
 
 
-def pressed(m):                         # p0-p3 pet, k0-k4 a button, g0/g1 game, r0/r1 ringing, l0-l4 lights, h<mask> held, i idle
+def pressed(m):                         # c<time and zone>, p0-p3 pet, k0-k4 a button, g0/g1 game, r0/r1 ringing, l0-l4 lights, h<mask> held, i idle
     k, v = m[:1], m[1:]
     if k == 'm' and v in ('0', '1'):
         say('@M', v)
+    elif k == 'c':
+        time_from_phone([int(x) for x in v.split(',')])
     elif m == 'sr':
         surprise()
         if state['radio'] <= 0:
@@ -304,6 +315,280 @@ def listen(p):
                 pass
         b = b[n + 6:]
     p[1] = b
+
+
+# ---- the time ----
+# The clock chip forgets it when the gift is switched off. A phone that opens the page tells it,
+# with the hours that count here; knowing those, the internet can tell it too.
+EPOCH = 0 if time.gmtime(0)[0] == 1970 else 946684800
+LOST = 16                               # in the state's flags: the clock is not set
+ahead = None                            # what to add to this module's own clock; None: it has not been told
+zone = []                               # minutes east of Greenwich, then from when (UTC) other minutes, twice at most
+asked = None                            # the open question to a time server
+asked_at = told = told_time_at = 0
+code = b''
+seek = None                             # networks to try, only to ask for the time; None: not at it
+seek_at = 0
+look_at = time.ticks_add(time.ticks_ms(), 20000)
+looks = 0
+
+
+def zone_ok(z):
+    return len(z) in (1, 3, 5) and all(-840 <= m <= 840 for m in z[::2])
+
+
+def time_is(utc):
+    global ahead, told
+    ahead, told = utc - int(time.time()), 0
+
+
+def time_from_phone(n):                 # UTC in seconds since 1970, then the zone
+    global zone
+    if not 1767225600 < n[0] < 4102444800 or not zone_ok(n[1:]):
+        return
+    if n[1:] != zone:
+        zone = n[1:]
+        with open('/zone', 'w') as f:
+            json.dump(zone, f)
+    time_is(n[0])
+
+
+def tell_time():
+    global told, told_time_at
+    t = int(time.time()) + ahead
+    m = zone[0]
+    for i in range(1, len(zone), 2):
+        if t >= zone[i]:
+            m = zone[i + 1]
+    y, mo, d, h, mi, s, w = time.gmtime(t + m * 60 - EPOCH)[:7]
+    told, told_time_at = told + 1, time.ticks_ms()
+    say('@T', '%02d%02d%02d%02d%02d%02d%d' % (y % 100, mo, d, h, mi, s, w + 1))
+
+
+def time_ask():
+    global asked, asked_at, code
+    asked_at = time.ticks_ms()
+    s = None
+    try:
+        dog.feed()
+        a = socket.getaddrinfo('pool.ntp.org', 123, 0, socket.SOCK_DGRAM)[0][-1]
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.setblocking(False)
+        code = os.urandom(8)            # comes back in the answer
+        s.sendto(b'\x23' + bytes(39) + code, a)
+        asked = s
+    except OSError:
+        if s:
+            s.close()
+    dog.feed()
+
+
+def time_heard():
+    global asked
+    try:
+        b = asked.recv(48)
+    except OSError:
+        b = None
+    if b and len(b) == 48 and b[0] & 7 == 4 and b[0] >> 6 != 3 and 0 < b[1] < 16 and b[24:32] == code:
+        t = int.from_bytes(b[40:44], 'big') - 2208988800
+        time_is(t if t > 0 else t + (1 << 32))
+    elif time.ticks_diff(time.ticks_ms(), asked_at) < 3000:
+        return
+    asked.close()
+    asked = None
+
+
+# ---- the weather ----
+# From open-meteo.com, free for private use and without an account. It is asked only once somebody has
+# typed a city on the page, and gets that city's name, later its position to about a kilometre.
+CLEAR, NIGHT, CLOUDS, FOG, RAIN, SNOW, STORM = 1, 2, 3, 4, 5, 6, 7      # state['sky']; 0 not yet, -1 no such city
+place = None                            # [the name, latitude, longitude]; without the last two until it is found
+sky_at = None                           # when it was last heard
+sky_told = 0
+web = None                              # the connection
+web_got = b''
+web_at = 0
+
+
+def place_is(name):
+    global place, sky_at, look_at
+    place, sky_at = [name] if name else None, None
+    state['place'], state['sky'] = name, 0
+    place_keep()
+    web_stop()
+    look_at = time.ticks_ms()
+
+
+def place_keep():
+    with open('/place', 'w') as f:
+        json.dump(place, f)
+
+
+def place_load():
+    global place
+    try:
+        with open('/place') as f:
+            p = json.load(f)
+        if p and len(p) in (1, 3) and isinstance(p[0], str):
+            place, state['place'] = p, p[0]
+    except (OSError, ValueError, TypeError):
+        pass
+
+
+def web_ask():
+    global web, web_got, web_at
+    web_got, web_at = b'', time.ticks_ms()
+    if len(place) == 1:
+        host = 'geocoding-api.open-meteo.com'
+        name = place[0].split(',')[0].strip()
+        if name.lower() in ('sài gòn', 'sai gon', 'saigon', 'sg', 'hcm', 'tphcm'):
+            name = 'Ho Chi Minh'
+        path = '/v1/search?count=10&language=vi&name=' + ''.join('%%%02X' % c for c in name.encode())
+    else:
+        host = 'api.open-meteo.com'
+        path = '/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,is_day' % (place[1], place[2])
+    try:
+        dog.feed()
+        a = socket.getaddrinfo(host, 80, 0, socket.SOCK_STREAM)[0][-1]
+        dog.feed()
+        web = socket.socket()
+        web.settimeout(3)
+        web.connect(a)
+        web.write(b'GET %s HTTP/1.0\r\nHost: %s\r\n\r\n' % (path.encode(), host.encode()))
+        web.setblocking(False)
+    except OSError:
+        web_stop()
+    dog.feed()
+
+
+def web_stop():
+    global web, web_got
+    if web:
+        web.close()
+    web, web_got = None, b''
+
+
+def web_heard():
+    global web_got
+    try:
+        b = web.recv(1024)
+        if b:
+            web_got += b
+            if len(web_got) > 24000:
+                web_stop()
+            return
+        head, _, body = web_got.partition(b'\r\n\r\n')
+        web_stop()
+        if b' 200' in head.split(b'\r\n')[0]:
+            understand(json.loads(body))
+    except OSError as e:
+        if e.errno != errno.EAGAIN or time.ticks_diff(time.ticks_ms(), web_at) > 8000:
+            web_stop()
+    except (ValueError, KeyError, TypeError, AttributeError):
+        web_stop()
+
+
+def understand(a):
+    global place, sky_at, looks, web_at
+    if len(place) == 1:
+        found = [r for r in a.get('results') or [] if 'latitude' in r]
+        if found:                       # the biggest of that name, in the country or region after a comma
+            more = place[0].partition(',')[2].strip().lower()
+            r = max(found, key=lambda r: (bool(more) and more in ' '.join(str(r.get(k)) for k in ('admin1', 'country', 'country_code')).lower(),
+                                          r.get('population') or 0))
+            place = [r['name'] + (', ' + r['country'].split(' (')[0] if r.get('country') else ''), float(r['latitude']), float(r['longitude'])]
+            state['place'] = place[0]
+            place_keep()
+            web_at = None               # and now its weather
+        else:
+            state['sky'] = -1
+        return tell()
+    n = a['current']
+    c = n['weather_code']
+    state['temp'] = round(n['temperature_2m'] * 10)
+    state['sky'] = (CLEAR if n['is_day'] else NIGHT) if c < 2 else CLOUDS if c < 4 else FOG if c < 50 else \
+        SNOW if 70 < c < 78 or 84 < c < 87 else STORM if c > 94 else RAIN
+    sky_at, looks = time.ticks_ms(), 0
+    tell_sky()
+    tell()
+
+
+def tell_sky():
+    global sky_told
+    sky_told = time.ticks_ms()
+    say('@O', state['temp'], state['sky'])
+
+
+def sky_due():
+    return place and state['sky'] >= 0 and (sky_at is None or time.ticks_diff(time.ticks_ms(), sky_at) > 3600000)
+
+
+# ---- a short visit to a saved network, for the time and the weather ----
+def seek_next():
+    global seek_at, asked_at, web_at
+    seek_at, asked_at, web_at = time.ticks_ms(), None, None
+    if not seek:
+        return seek_stop()
+    name, p = seek.pop(0)
+    try:
+        home.disconnect()
+    except OSError:
+        pass
+    try:
+        home.connect(name, p) if p else home.connect(name)
+    except OSError:
+        pass
+
+
+def seek_stop():
+    global seek
+    if seek is not None:
+        seek = None
+        web_stop()
+        try:
+            home.disconnect()
+        except OSError:
+            pass
+        home.active(False)
+
+
+def clock():
+    global seek, look_at, looks, sky_at
+    now = time.ticks_ms()
+    lost = state['ok'] and state['flags'] & LOST
+    if asked:
+        time_heard()
+    if web:
+        web_heard()
+    if ahead is not None and zone and (not told or time.ticks_diff(now, told_time_at) > (3000 if lost or told < 3 else 600000)):
+        tell_time()
+    if sky_at is not None and state['sky'] > 0:
+        if time.ticks_diff(now, sky_at) > 10800000:
+            state['sky'], sky_at = 0, None                  # too old to be true
+            tell()
+        elif time.ticks_diff(now, sky_told) > 60000:
+            tell_sky()
+    no_time = lost and ahead is None and zone
+    if seek is not None:
+        if not no_time and not web and not sky_due():
+            seek_stop()
+        elif home.isconnected():
+            if no_time and asked_at is None:
+                time_ask()
+            if sky_due() and not web and web_at is None:
+                web_ask()
+        if seek is not None and time.ticks_diff(now, seek_at) > 15000 and not web:
+            seek_next()
+    elif link:
+        if state['radio'] == PLAYING and sky_due() and not web and (web_at is None or time.ticks_diff(now, web_at) > 60000):
+            web_ask()
+    elif (no_time or sky_due()) and time.ticks_diff(now, look_at) > 0 and not ap.status('stations'):
+        looks += 1                      # not while a phone is here: joining a network can throw it out
+        home.active(True)
+        here = near()
+        seek = [n for n in homes() if n[0].encode() in here]
+        look_at = time.ticks_add(time.ticks_ms(), 600000 if looks < 6 else 3600000)
+        seek_next()
 
 
 # ---- the radio ----
@@ -434,6 +719,7 @@ def song(b):                            # StreamTitle='Somebody - Something';...
 def around():                           # networks nearby, the strongest first
     if state['radio'] > 0:
         return []
+    seek_stop()
     names = []
     home.active(True)
     try:
@@ -533,6 +819,7 @@ def radio_on():
             nets.append((other, p))
     if not nets:
         return radio(NO_HOME)
+    seek_stop()
     say('@R ok')
     time.sleep_ms(20)                   # let it leave
     m = machine.mem32
@@ -562,6 +849,7 @@ def radio_off(why):
     if not link:
         return radio(why)
     hang_up_air()
+    web_stop()
     try:
         home.disconnect()
     except OSError:
@@ -626,6 +914,8 @@ def play():                             # a little of the radio's work
             joining()
         elif not tries or time.ticks_diff(now, air_at) > 1500:
             radio(CALLING)
+            if zone and ahead is None and not tries and not asked:
+                time_ask()
             try:
                 call()
             except OSError as e:
@@ -701,6 +991,8 @@ wait = select.poll()
 
 
 def run():
+    global zone
+    place_load()
     micropython.kbd_intr(-1)
     network_on()
     state['homes'] = [n[0] for n in homes()]
@@ -710,12 +1002,19 @@ def run():
             state['station'] = int(f.read()) % len(STATIONS)
     except (OSError, ValueError):
         pass
-    web = socket.socket()
-    web.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    web.bind(('0.0.0.0', 80))
-    web.listen(4)
-    web.setblocking(False)
-    wait.register(web, select.POLLIN)
+    try:
+        with open('/zone') as f:
+            z = json.load(f)
+        if zone_ok(z):
+            zone = z
+    except (OSError, ValueError, TypeError):
+        pass
+    door = socket.socket()
+    door.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    door.bind(('0.0.0.0', 80))
+    door.listen(4)
+    door.setblocking(False)
+    wait.register(door, select.POLLIN)
     while True:
         for s, _ in wait.poll(4 if link else 20):
             try:
@@ -725,8 +1024,8 @@ def run():
                         listen(p[0])
                     except OSError:
                         hang_up(p[0])
-                elif s is web:
-                    c, _ = web.accept()
+                elif s is door:
+                    c, _ = door.accept()
                     keep = False
                     try:
                         keep = serve(c)
@@ -738,6 +1037,7 @@ def run():
         words()
         if link:
             play()
+        clock()
         beat()
         if time.ticks_diff(time.ticks_ms(), told_at) > 3000:
             now_on()
@@ -755,6 +1055,7 @@ try:
     run()
 except KeyboardInterrupt:               # @Q: back to the console, with the dog still fed
     radio_off(OFF)
+    seek_stop()
     micropython.kbd_intr(3)
     ap.active(False)
     feeder = machine.Timer(0, period=3000, callback=lambda t: dog.feed())
