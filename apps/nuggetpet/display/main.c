@@ -38,6 +38,7 @@
 #include "music.h"
 #include "motion.h"
 #include "game.h"
+#include "looks.h"
 
 FWOG_POWER_DEFAULT();
 
@@ -46,7 +47,7 @@ FWOG_POWER_DEFAULT();
 #define INK   RGB(50, 20, 10)
 
 /* The phone page knows these numbers. ON_MORE and ON_EXTRA are no longer used. */
-typedef enum { ON_WELCOME, ON_PET, ON_SETTINGS, ON_MORE, ON_NOTE, ON_VOICE, ON_LETTER, ON_EXTRA, ON_ALARM_SET, ON_ALARM, ON_RADIO = SCREEN_GAME + 1, ON_STATS = SCREEN_STATS, ON_KNOWN, ON_LOW } screen_t;
+typedef enum { ON_WELCOME, ON_PET, ON_SETTINGS, ON_MORE, ON_NOTE, ON_VOICE, ON_LETTER, ON_EXTRA, ON_ALARM_SET, ON_ALARM, ON_RADIO = SCREEN_GAME + 1, ON_STATS = SCREEN_STATS, ON_KNOWN, ON_LOW, ON_WEAR } screen_t;
 
 static pet_t pet;
 static screen_t screen = ON_WELCOME;
@@ -73,6 +74,7 @@ TUNE(snd_no)    = { {294, 120}, {0, 40}, {262, 200} };
 TUNE(snd_needy) = { {587, 110}, {0, 60}, {494, 180} };
 TUNE(snd_beep)  = { {784, 70} };
 TUNE(snd_level) = { {784, 70}, {988, 70}, {1175, 70}, {1568, 260} };
+TUNE(snd_gift)  = { {659, 80}, {784, 80}, {1047, 80}, {1319, 160}, {1047, 80}, {1319, 80}, {1568, 380} };
 TUNE(snd_love)  = { {523, 130}, {659, 130}, {784, 130}, {1047, 220}, {784, 130}, {1047, 460} };
 /* The alarm: a music box, four phrases. */
 TUNE(ring_1) = { {523, 170}, {659, 170}, {784, 170}, {1047, 340}, {784, 170}, {0, 250} };
@@ -340,21 +342,71 @@ static int    age_shown = -1;            /* in the middle of growing */
 static unsigned white;                   /* 0..15: how much of it is only light */
 static age_t age_now(void) { return age_shown >= 0 ? (age_t)age_shown : level_age(&level) - (grew && level_age(&level) > AGE_BABY ? 1 : 0); }
 static float  tall(void) { static const float t[2][3] = { { 0.60f, 0.80f, 1.0f }, { 0.58f, 0.79f, 1.0f } }; return t[pet.nugget][age_now()]; }
+/* What it wears. She changes into her dresses; everything else is a picture on top of (or behind) every pose. */
+typedef struct { const char *name[2]; int16_t look, id[2]; struct { int8_t x, y; uint8_t size; } at[2]; bool behind; } wear_t;     /* [1]: the nugget; size in % */
+static const wear_t wardrobe[OUTFITS] = {
+    [OUTFIT_NONE] = { { "Đồ thường", "No outfit" }, -1, { -1, -1 }, { { 0, 0, 100 }, { 0, 0, 100 } }, false },
+    [OUTFIT_SANTA] = { { "Mũ Noel", "Santa hat" }, -1, { ART_W_SANTA, ART_W_SANTA }, { { 19, -17, 100 }, { 17, -18, 104 } }, false },
+    [OUTFIT_EARS] = { { "Tai hồng", "Pink ears" }, -1, { ART_W_EARS, ART_W_EARS }, { { 19, -2, 100 }, { 20, -9, 100 } }, false },
+    [OUTFIT_SATIN] = { { "Đầm satin", "Satin dress" }, LOOK_SATIN, { -1, ART_W_N_SATIN }, { { 0, 0, 100 }, { ON_NUG_SATIN_X, ON_NUG_SATIN_Y, 100 } }, false },
+    [OUTFIT_SHADES] = { { "Kính râm", "Sunglasses" }, -1, { ART_W_SHADES, ART_W_SHADES }, { { 30, 41, 100 }, { 25, 38, 113 } }, false },
+    [OUTFIT_BROCADE] = { { "Đầm gấm hoa", "Blossom dress" }, LOOK_BROCADE, { -1, ART_W_N_BROCADE }, { { 0, 0, 100 }, { ON_NUG_BROCADE_X, ON_NUG_BROCADE_Y, 100 } }, false },
+    [OUTFIT_MINT] = { { "Đầm voan xanh", "Mint dress" }, LOOK_MINT, { -1, ART_W_N_MINT }, { { 0, 0, 100 }, { ON_NUG_MINT_X, ON_NUG_MINT_Y, 100 } }, false },
+    [OUTFIT_FLOWERS] = { { "Vòng hoa", "Flower crown" }, -1, { ART_W_FLOWERS, ART_W_FLOWERS }, { { 20, 5, 100 }, { 20, 8, 100 } }, false },
+    [OUTFIT_FLORAL] = { { "Đầm hoa", "Floral dress" }, LOOK_FLORAL, { -1, ART_W_N_FLORAL }, { { 0, 0, 100 }, { ON_NUG_FLORAL_X, ON_NUG_FLORAL_Y, 100 } }, false },
+    [OUTFIT_PHONES] = { { "Tai nghe", "Headphones" }, -1, { ART_W_PHONES, ART_W_PHONES }, { { 14, 3, 100 }, { 5, 0, 117 } }, false },
+    [OUTFIT_AODAI] = { { "Áo dài tím", "Lilac áo dài" }, LOOK_AODAI, { -1, ART_W_N_AODAI }, { { 0, 0, 100 }, { ON_NUG_AODAI_X, ON_NUG_AODAI_Y, 100 } }, false },
+    [OUTFIT_NONLA] = { { "Nón lá", "Nón lá" }, -1, { ART_W_NONLA, ART_W_NONLA }, { { 6, -14, 100 }, { 6, -13, 100 } }, false },
+    [OUTFIT_BEACH] = { { "Đi biển", "Beach day" }, LOOK_BEACH, { -1, ART_W_N_BEACH }, { { 0, 0, 100 }, { ON_NUG_BEACH_X, ON_NUG_BEACH_Y, 100 } }, false },
+    [OUTFIT_HANFU] = { { "Cổ trang", "Hanfu" }, LOOK_HANFU, { -1, ART_W_N_HANFU }, { { 0, 0, 100 }, { ON_NUG_HANFU_X, ON_NUG_HANFU_Y, 100 } }, false },
+    [OUTFIT_WIZARD] = { { "Mũ phù thủy", "Wizard hat" }, -1, { ART_W_WIZARD, ART_W_WIZARD }, { { 14, -25, 96 }, { 12, -26, 100 } }, false },
+    [OUTFIT_SHANGHAI] = { { "Áo lông trắng", "White fur coat" }, LOOK_SHANGHAI, { -1, ART_W_N_SHANGHAI }, { { 0, 0, 100 }, { ON_NUG_SHANGHAI_X, ON_NUG_SHANGHAI_Y, 100 } }, false },
+    [OUTFIT_WINGS] = { { "Cánh thiên thần", "Angel wings" }, -1, { ART_W_WINGS, ART_W_WINGS }, { { -18, 54, 100 }, { -22, 8, 106 } }, true },
+    [OUTFIT_LACE] = { { "Khăn voan ren", "Lace veil" }, LOOK_LACE, { -1, ART_W_N_LACE }, { { 0, 0, 100 }, { ON_NUG_LACE_X, ON_NUG_LACE_Y, 100 } }, false },
+    [OUTFIT_CROWN] = { { "Vương miện", "Gold crown" }, -1, { ART_W_CROWN, ART_W_CROWN }, { { 32, -13, 100 }, { 32, -12, 100 } }, false },
+};
+static life_t   life;
+static int      try_on = -1;             /* shown for now instead of what it really wears */
+static uint16_t light_color = WHITE;     /* what `white` turns it into */
+static int      wear_room = 148;         /* how tall it may be with a hat on */
+/* One row of one of her dresses. */
+static void look_row(const look_t *l, int pose, int y, uint8_t *color, uint8_t *alpha) {
+    const uint8_t *d = l->data + l->row[pose * LOOK_H + y];
+    for (int x = 0; x < LOOK_W;) {
+        const unsigned what = *d >> 6, n = (*d & 63u) + 1u;
+        d++;
+        if (x + (int)n > LOOK_W) return;
+        memset(alpha + x, what ? 15 : 0, n);
+        if (what == 1u) memset(color + x, *d++, n);
+        if (what >= 2u) { memcpy(color + x, d, n); d += n; }
+        if (what == 3u) { for (unsigned i = 0; i < n; i++) alpha[x + i] = i & 1u ? d[i >> 1] >> 4 : d[i >> 1] & 15u; d += (n + 1u) / 2u; }
+        x += (int)n;
+    }
+}
+static int wearing(void) { return try_on >= 0 ? try_on : life.wear < OUTFITS ? life.wear : OUTFIT_NONE; }
+
+#define HER_ROWS 220
 static void stamp_her(int face, int cx, int bottom, float wide, float high, float turn, bool dummy) {
-    const art_t *p = &art[face], *d = &art[ART_PACIFIER];
+    const wear_t *const on = &wardrobe[wearing()];
+    const look_t *const look = !pet.nugget && on->look >= 0 && face >= ART_FACE_HAPPY && face < ART_FACE_HAPPY + 10 ? &looks[on->look] : NULL;
+    const art_t *p = &art[face], *d = &art[ART_PACIFIER], *w = on->id[pet.nugget] >= 0 ? &art[on->id[pet.nugget]] : NULL;
+    const int wx = on->at[pet.nugget].x, wy = on->at[pet.nugget].y, size = on->at[pet.nugget].size;
+    const int over = w && wy < 0 ? -wy : 0, beside = w && wx < 0 ? -wx : 0;         /* how far it sticks out of the picture */
     const age_t age = age_now();
     static const float heads[3] = { 0.76f, 0.88f, 1.0f }, bodies[3] = { 0.42f, 0.68f, 1.0f };
     const int neck = pet.nugget ? p->h : 84;                 /* the row under her chin */
-    const float head = pet.nugget ? tall() : heads[age], low = pet.nugget ? head : bodies[age];
-    const int top = (int)((float)neck * head * high), all = top + (int)((float)(p->h - neck) * low * high);
-    static uint8_t  rows[160];                               /* for each row on screen: the one in the picture, */
-    static uint16_t steps[160];                              /* and how far a step to the side goes in it, in 1/256 */
-    if (all > 160 || top <= 0) return;
-    for (int y = 0; y < all; y++) {
-        const int row = y < top ? y * neck / top : neck + (y - top) * (p->h - neck) / (all - top);
+    float head = pet.nugget ? tall() : heads[age], low = pet.nugget ? head : bodies[age];
+    const float full = (float)(neck + over) * head + (float)(p->h - neck) * low;
+    if (full > (float)wear_room) { head *= (float)wear_room / full; low *= (float)wear_room / full; }
+    const int top = (int)((float)neck * head * high), all = top + (int)((float)(p->h - neck) * low * high), above = (int)((float)over * head * high);
+    static int16_t  rows[HER_ROWS];                          /* for each row on screen, from the top of a hat: the one in the picture, */
+    static uint16_t steps[HER_ROWS];                         /* and how far a step to the side goes in it, in 1/256 */
+    if (all + above > HER_ROWS || top <= 0) return;
+    for (int y = -above; y < all; y++) {
+        const int row = y < 0 ? -((-y) * neck / top) - 1 : y < top ? y * neck / top : neck + (y - top) * (p->h - neck) / (all - top);
         const float past = y < top ? 0.0f : (float)(y - top) / 5.0f;                 /* the neck, not a step */
-        rows[y] = (uint8_t)(row < p->h ? row : p->h - 1);
-        steps[y] = (uint16_t)(256.0f / ((past >= 1.0f ? low : head + (low - head) * past) * wide));
+        rows[y + above] = (int16_t)(row < p->h ? row : p->h - 1);
+        steps[y + above] = (uint16_t)(256.0f / ((past >= 1.0f ? low : head + (low - head) * past) * wide));
     }
     const float cosine = cosf(turn), sine = sinf(turn);
     int cy = bottom - all / 2;
@@ -363,25 +415,66 @@ static void stamp_her(int face, int cx, int bottom, float wide, float high, floa
         const float foot = 27.0f * fabsf(sine) + 54.0f * cosine;
         cy = bottom - (int)((body > foot ? body : foot) * head * high) - 2;
     }
-    const int across = (int)((float)p->w * head * wide);
-    const int reach = fabsf(turn) > 0.01f ? (int)(sqrtf((float)(across * across + all * all)) / 2.0f) + 1 : (across > all ? across : all) / 2 + 1;
+    if (look) {                                              /* in a dress she sways instead of turning: then a row stays a row */
+        static uint8_t color[LOOK_W], alpha[LOOK_W];
+        const int reach = (int)((float)(LOOK_W / 2) * head * wide) + 1;
+        int is = -1;
+        for (int v = 0; v < all; v++) {
+            const int y = bottom - all + v;
+            if (y < 0 || y >= SCENE_H) continue;
+            if (rows[v + above] != is) { is = rows[v + above]; look_row(look, face - ART_FACE_HAPPY, is, color, alpha); }
+            uint16_t *dst = &scene[y * SCENE_W];
+            const int mid = cx - (int)(turn * (float)(v - all / 2));
+            for (int x = -reach; x <= reach; x++) {
+                const int u = (x * (int)steps[v + above] >> 8) + LOOK_W / 2;
+                if (u < 0 || u >= LOOK_W || mid + x < 0 || mid + x >= SCENE_W) continue;
+                uint16_t c = look->palette[color[u]];
+                if (alpha[u]) dst[mid + x] = blend(dst[mid + x], white ? blend(c, light_color, white) : c, alpha[u]);
+                const int du = u - (LOOK_W - d->w) / 2, dv = is - 63;
+                if (!dummy || age != AGE_BABY || du < 0 || du >= d->w || dv < 0 || dv >= d->h) continue;
+                const unsigned dk = (unsigned)(dv * d->w + du), da = alpha_at(d, dk);
+                if (da) dst[mid + x] = blend(dst[mid + x], d->palette[d->index[dk]], da);
+            }
+        }
+        return;
+    }
+    const int half = (int)((float)(p->w / 2 + beside) * head * wide) + 1, tallest = all / 2 + above + 1;
+    const bool turned = fabsf(turn) > 0.01f;
+    const int corner = turned ? (int)sqrtf((float)(half * half + tallest * tallest)) + 1 : 0;
+    const int rx = turned ? corner : half, up = turned ? corner : tallest, down = turned ? corner : all / 2 + 1;
     const int32_t c = (int32_t)(cosine * 65536.0f), n = (int32_t)(sine * 65536.0f);
-    for (int y = -reach; y <= reach; y++) {
+    const int x0 = cx - rx < 0 ? -cx : -rx, x1 = cx + rx >= SCENE_W ? SCENE_W - 1 - cx : rx;
+    for (int y = -up; y <= down; y++) {
         if (cy + y < 0 || cy + y >= SCENE_H) continue;
         uint16_t *dst = &scene[(cy + y) * SCENE_W];
-        for (int x = -reach; x <= reach; x++) {
-            if (cx + x < 0 || cx + x >= SCENE_W) continue;
+        for (int x = x0; x <= x1; x++) {
             const int v = ((c * y - n * x) >> 16) + all / 2;
-            if (v < 0 || v >= all) continue;
-            const int u = ((((c * x + n * y) >> 8) * (int)steps[v]) >> 16) + p->w / 2, row = rows[v];
-            if (u < 0 || u >= p->w) continue;
-            const unsigned k = (unsigned)(row * p->w + u), a = alpha_at(p, k);
-            if (a) dst[cx + x] = blend(dst[cx + x], white ? blend(p->palette[p->index[k]], WHITE, white) : p->palette[p->index[k]], a);
-            if (!dummy || age != AGE_BABY) continue;
-            const int du = u - (p->w - d->w) / 2, dv = row - 63;
-            if (du < 0 || du >= d->w || dv < 0 || dv >= d->h) continue;
-            const unsigned dk = (unsigned)(dv * d->w + du), da = alpha_at(d, dk);
-            if (da) dst[cx + x] = blend(dst[cx + x], d->palette[d->index[dk]], da);
+            if (v < -above || v >= all) continue;
+            const int u = ((((c * x + n * y) >> 8) * (int)steps[v + above]) >> 16) + p->w / 2, row = rows[v + above];
+            uint16_t under = dst[cx + x], worn = 0;
+            unsigned wa = 0;
+            if (w && u >= wx && row >= wy) {
+                const int du = size == 100 ? u - wx : (u - wx) * 100 / size, dv = size == 100 ? row - wy : (row - wy) * 100 / size;
+                if (du < w->w && dv < w->h) {
+                    const unsigned k = (unsigned)(dv * w->w + du);
+                    wa = alpha_at(w, k);
+                    if (wa) { worn = w->palette[w->index[k]]; if (white) worn = blend(worn, light_color, white); }
+                }
+            }
+            if (wa && on->behind) under = blend(under, worn, wa);
+            if (u >= 0 && u < p->w && row >= 0) {
+                const unsigned k = (unsigned)(row * p->w + u), a = alpha_at(p, k);
+                if (a) under = blend(under, white ? blend(p->palette[p->index[k]], light_color, white) : p->palette[p->index[k]], a);
+                if (dummy && age == AGE_BABY) {
+                    const int du = u - (p->w - d->w) / 2, dv = row - 63;
+                    if (du >= 0 && du < d->w && dv >= 0 && dv < d->h) {
+                        const unsigned dk = (unsigned)(dv * d->w + du), da = alpha_at(d, dk);
+                        if (da) under = blend(under, d->palette[d->index[dk]], da);
+                    }
+                }
+            }
+            if (wa && !on->behind) under = blend(under, worn, wa);
+            dst[cx + x] = under;
         }
     }
 }
@@ -562,11 +655,9 @@ static int      heard_loudest;
 static uint32_t talk_at;
 static bool     talked;                  /* she knows about holding the button */
 
-static life_t   life;
 static uint32_t grew_at;
-#define LEVEL_MS 2600u
+static int      level_shown = 1;         /* the last one that was celebrated */
 static bool     leveled;                 /* a new level, not shown yet */
-static uint32_t level_at;
 
 static bool mouth_open(uint32_t now) {
     const uint32_t from = (now - talk_at) * 8u;
@@ -622,12 +713,8 @@ static void draw_strip(uint32_t now) {
     if (missed_at && now - missed_at >= MISSED_MS) missed_at = 0;
     if (better_at && now - better_at >= MISSED_MS) better_at = 0;
     if (grew_at && now - grew_at >= MISSED_MS) grew_at = 0;
-    if (level_at && now - level_at >= LEVEL_MS) level_at = 0;
-    char up[32];
-    snprintf(up, sizeof up, pet.english ? "Level %d! ♥" : "Lên cấp %d! ♥", level_now(&level));
     const char *const say = grew_at ? (level_age(&level) == AGE_GROWN ? (pet.english ? "All grown up! ♥" : "Lớn thật rồi! ♥") : pet.english ? "I'm bigger now! ♥" : "Lớn hơn rồi nè! ♥")
                           : better_at ? (pet.english ? "All better! ♥" : "Khỏe lại rồi! ♥")
-                          : level_at ? up
                           : missed_at ? (pet.english ? "I missed you! ♥" : "Nhớ quá đi! ♥")
                           : life.sick ? (pet.english ? "Sick: feed and hug me" : "Ốm rồi, ăn và ôm nhé") : NULL;
     if (!say) return;
@@ -716,13 +803,13 @@ static void draw_scene(uint32_t now) {
     }
     if (pet.nugget) face += ART_NUG_HAPPY - ART_FACE_HAPPY;
     const bool small = age_now() != AGE_GROWN;
-    const bool strip = !sings && (life.sick || missed_at || better_at || grew_at || level_at);
+    const bool strip = !sings && (life.sick || missed_at || better_at || grew_at);
     if (strip) lift += 13;                               /* room for the words */
     if (!sings && !strip) shadow(x, (int)(42.0f * (small ? tall() * 0.86f : 1.0f)) - lift);
     const int dw = (int)((float)art[face].w * (1.0f - breath)), dh = (int)((float)art[face].h * (1.0f + breath));
     const int head = 150 - (int)((float)(150 - (pet.nugget ? 52 : 34)) * tall());
     if (react == R_DIZZY) dizzy_stars(x, head, t, false);
-    if (small || fabsf(turn) > 0.03f) {
+    if (small || wearing() || fabsf(turn) > 0.03f) {
         const bool quiet = talk != TALK_SPEAK && !sings && (react == R_NONE || react == R_DIZZY) && mood != MOOD_HUNGRY && mood != MOOD_SULKY;
         stamp_her(face, x, 150 - lift, 1.0f - breath, 1.0f + breath, turn, quiet);
     }
@@ -730,7 +817,6 @@ static void draw_scene(uint32_t now) {
     if (react == R_DIZZY) dizzy_stars(x, head, t, true);
 
     if (react == R_EAT) stamp1(ART_BOWL, 224, 156);
-    if (level_at) floaters(ART_STAR, now - level_at, 7);
     if (sings) floaters(ART_MUSIC, now, 4);
     if (react == R_HUG) floaters(ART_HEART, t, 6);
     if (react == R_PLAY) { floaters(ART_MUSIC, t, 4); floaters(ART_STAR, t + 700u, 5); }
@@ -979,6 +1065,95 @@ static void draw_evolve(uint32_t now) {
     st7789_blit(scene, SCENE_W * SCENE_H);
 }
 
+/* ---------------------------------------------------------- a new level -- */
+/* A star drops in with the new number and it jumps for joy. When the level brings something to wear,
+ * a present falls down, shakes, and bursts open. */
+#define UP_MS      2900u
+#define UP_FALLS   2100u
+#define UP_SHAKES  2600u
+#define UP_OPENS   3700u
+#define UP_GIFT_MS 7200u
+static uint32_t up_at;
+static int      up_level, up_gift;       /* up_gift: an outfit_t */
+static bool     up_only_shown, up_opened;
+
+static void up_begin(int to, int gift, bool only_shown, uint32_t now) {
+    up_level = to;
+    up_gift = gift;
+    up_only_shown = only_shown;
+    up_opened = false;
+    up_at = now | 1u;
+    play(snd_level, sizeof snd_level / sizeof snd_level[0]);
+}
+
+static void draw_up(uint32_t now) {
+    const uint32_t t = now - up_at, end = up_gift ? UP_GIFT_MS : UP_MS;
+    const bool open = up_gift && t >= UP_OPENS;
+    const uint32_t since = open ? t - UP_OPENS : t;                      /* from the last burst */
+    const uint16_t gold = RGB(255, 200, 80), beam = open ? (pet.nugget ? gold : RGB(255, 140, 210)) : gold;
+    const uint16_t w = wall(), g = ground();
+    for (unsigned i = 0; i < SCENE_W * SCENE_H; i++) scene[i] = i < SCENE_W * GROUND_Y ? w : g;
+    const uint32_t left = t < end ? end - t : 0u;
+    const unsigned shine = left < 600u ? left * 4u / 600u : since < 300u ? 1u + since / 100u : 4u;
+    if (shine) evolve_rays((float)t / 1500.0f, 0.17f, blend(w, beam, shine), blend(g, beam, shine));
+    if (since < 700u) {
+        const float p = (float)since / 700.0f;
+        evolve_ring(16.0f + 190.0f * p, 12.0f * (1.0f - p) + 2.0f, (unsigned)(11.0f * (1.0f - p)) + 1u);
+    }
+    for (uint32_t i = 0; i < 12u; i++) {                                 /* little lights going up */
+        const uint32_t age = (t + i * 173u) % 1300u;
+        const int size = 4 + (int)(i % 3u) * 4;
+        stamp(open && i % 2u ? ART_HEART : ART_STAR, (int)((i * 67u + 20u) % 240u) + 8, 140 - (int)(age * 150u / 1300u), size, size);
+    }
+
+    const float hop = since < 1000u ? fabsf(sinf((float)since / 159.0f)) * (1.0f - (float)since / 1100.0f) : 0.0f;
+    const bool waits = up_gift && t >= UP_FALLS && !open;                /* it looks at the present */
+    const int x = open ? 128 + (int)(6.0f * sinf((float)since / 210.0f)) : 164, lift = 14 + (int)(18.0f * hop);
+    int face = waits ? ART_FACE_HAPPY : open && since > 2000u ? ART_FACE_LOVE : ART_FACE_PLAY;
+    if (pet.nugget) face += ART_NUG_HAPPY - ART_FACE_HAPPY;
+    if (up_gift) try_on = open ? up_gift : up_only_shown ? OUTFIT_NONE : life.wear;
+    white = open && since < 480u ? 15u - since / 32u : 0u;
+    stamp_her(face, x, 150 - lift, 1.0f - 0.04f * hop, 1.0f + 0.04f * hop, 0.0f, waits);
+    white = 0;
+    try_on = -1;
+
+    if (!open && (!up_gift || t < UP_FALLS + 200u)) {                    /* the star with the number */
+        const float p = t < 260u ? (float)t / 260.0f : 1.0f, wobble = t < 900u ? sinf((float)t / 60.0f) * (900.0f - (float)t) / 900.0f : 0.0f;
+        const float away = up_gift && t > UP_FALLS ? 1.0f - (float)(t - UP_FALLS) / 200.0f : left < 200u ? (float)left / 200.0f : 1.0f;
+        const int wide = (int)((92.0f + 14.0f * wobble) * p * away), high = (int)((92.0f - 14.0f * wobble) * p * away);
+        stamp(ART_BADGE, 54, 74 + high / 2, wide, high);
+        char n[8];
+        snprintf(n, sizeof n, "%d", up_level);
+        if (p * away > 0.9f) scene_text(54 + (int)text_width(n, n + strlen(n)) / 2, 60, n, RGB(120, 50, 20));
+    }
+    if (waits) {
+        const float f = t < UP_SHAKES ? (float)(t - UP_FALLS) / (float)(UP_SHAKES - UP_FALLS) : 1.0f, shake = t > UP_SHAKES ? (float)(t - UP_SHAKES) / (float)(UP_OPENS - UP_SHAKES) : 0.0f;
+        const int sway = (int)(7.0f * shake * sinf((float)t / 22.0f)), grow_by = (int)(14.0f * shake * fabsf(sinf((float)t / 90.0f)));
+        if (f >= 1.0f) shadow(62, 30);
+        stamp(ART_GIFT, 62 + sway, (int)(-10.0f + 146.0f * f * f), 58 + grow_by, 60 - grow_by / 2);
+    }
+    if (open && since < 900u) {                                          /* what flies out of it */
+        const float p = (float)since / 900.0f, far = 130.0f * (1.0f - (1.0f - p) * (1.0f - p));
+        const int size = (int)(26.0f * (1.0f - p));
+        for (int i = 0; i < 14 && size > 2; i++) {
+            const float a = (float)i * 0.4488f + p * 0.5f;
+            stamp(i % 2 ? ART_STAR : ART_HEART, 128 + (int)(far * cosf(a)), 84 + (int)(far * 0.62f * sinf(a)) + size / 2, size, size);
+        }
+    }
+    if (open && since < 330u) {
+        const unsigned flash = 12u - since / 30u;
+        for (unsigned i = 0; i < SCENE_W * SCENE_H; i++) scene[i] = blend(scene[i], WHITE, flash);
+    }
+    for (unsigned i = SCENE_W * (SCENE_H - BAND); i < SCENE_W * SCENE_H; i++) scene[i] = w;
+    char words[56];
+    if (open) snprintf(words, sizeof words, pet.english ? "New: %s! ♥" : "Mới: %s! ♥", wardrobe[up_gift].name[pet.english]);
+    else if (waits) snprintf(words, sizeof words, "%s", pet.english ? "A present?!" : "Ơ, có quà?!");
+    else snprintf(words, sizeof words, pet.english ? "Level %d! ♥" : "Lên cấp %d! ♥", up_level);
+    centered(SCENE_H - BAND - 6, words, WHITE);
+    st7789_set_window(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+    st7789_blit(scene, SCENE_W * SCENE_H);
+}
+
 static void draw_welcome(void) {         /* the empty sky; draw_opening does the rest */
     st7789_clear(sky());
     opening_at = to_ms_since_boot(get_absolute_time());
@@ -1032,7 +1207,7 @@ static void draw_opening(uint32_t now) {
             if (t > LANDS_MS + 1000u) face = t % 1500u < 160u ? (pet.nugget ? ART_NUG_BLINK : ART_FACE_BLINK) : t > 3100u ? (pet.nugget ? ART_NUG_LOVE : ART_FACE_LOVE) : pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY;
         }
         if (t >= LANDS_MS) shadow(128, (int)(42.0f * tall()) - (int)lift);
-        if (age_now() != AGE_GROWN) stamp_her(face, 128, 150 - (int)lift, 1.0f + squash, 1.0f - squash, 0.0f, face == (pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY) || face == (pet.nugget ? ART_NUG_BLINK : ART_FACE_BLINK));
+        if (age_now() != AGE_GROWN || wearing()) stamp_her(face, 128, 150 - (int)lift, 1.0f + squash, 1.0f - squash, 0.0f, face == (pet.nugget ? ART_NUG_HAPPY : ART_FACE_HAPPY) || face == (pet.nugget ? ART_NUG_BLINK : ART_FACE_BLINK));
         else stamp(face, 128, 150 - (int)lift, (int)((float)art[face].w * (1.0f + squash)), (int)((float)art[face].h * (1.0f - squash)));
         if (t > 2300u) floaters(ART_HEART, t - 2300u, 5);
     }
@@ -1320,7 +1495,8 @@ static void draw_stats(bool everything) {
 
 /* ------------------------------------------------------------- settings -- */
 /* One list with everything: yellow and blue move, green opens or changes, gray is only for "less". */
-enum { ROW_VOLUME, ROW_RADIO, ROW_OUT, ROW_ALARM, ROW_GAME, ROW_VOICE, ROW_LIGHTS, ROW_WHO, ROW_KNOWN, ROW_LANGUAGE, ROW_STATS, ROW_OFF, ROWS };
+enum { ROW_VOLUME, ROW_RADIO, ROW_OUT, ROW_ALARM, ROW_GAME, ROW_VOICE, ROW_LIGHTS, ROW_WHO, ROW_WEAR,
+       ROW_KNOWN, ROW_LANGUAGE, ROW_STATS, ROW_OFF, ROWS };
 #define ROWS_SEEN 5
 #define ROW_Y(k)  (34 + (k) * 29)
 static int row_at, row_top;              /* the chosen one, and the first on screen */
@@ -1347,6 +1523,10 @@ static uint16_t row_value(int row, char *v, size_t size) {
         snprintf(v, size, "%s", en && pet.nugget && !pet.light ? "Its mood" : light[en][pet.light]);
         return colour[pet.light];
     case ROW_WHO:      t = !pet.nugget ? (en ? "Princess" : "Công chúa") : en ? "Gold nugget" : "Cục vàng"; break;
+    case ROW_WEAR:
+        if (level_now(&level) < outfit_level(OUTFIT_SANTA)) t = en ? "From Lv 2  >" : "Từ Lv 2  >";
+        else { snprintf(v, size, "%s  >", wardrobe[wearing()].name[en]); return WHITE; }
+        break;
     case ROW_KNOWN:    t = lessons == WHO_LESSONS ? (en ? "Learned  >" : "Đã nhớ  >") : en ? "None  >" : "Chưa có  >"; break;
     case ROW_LANGUAGE: t = en ? "English" : "Tiếng Việt"; break;
     case ROW_STATS:    t = ">"; break;
@@ -1358,8 +1538,10 @@ static uint16_t row_value(int row, char *v, size_t size) {
 
 static void draw_row(int row) {
     static const char *const name[2][ROWS] = {
-        { "Âm lượng", "Nghe đài", "Đài phát ra", "Báo thức", "Trò chơi", "Ghi âm", "Màu đèn", "Nhân vật", "Câu bí mật", "Ngôn ngữ", "Thông số máy", "Tắt máy" },
-        { "Volume", "Radio", "Radio sound", "Alarm", "Game", "Voice recorder", "Lights", "Character", "Secret sentence", "Language", "Device stats", "Switch off" } };
+        { "Âm lượng", "Nghe đài", "Đài phát ra", "Báo thức", "Trò chơi", "Ghi âm", "Màu đèn", "Nhân vật", "Trang phục",
+          "Câu bí mật", "Ngôn ngữ", "Thông số máy", "Tắt máy" },
+        { "Volume", "Radio", "Radio sound", "Alarm", "Game", "Voice recorder", "Lights", "Character", "Outfit",
+          "Secret sentence", "Language", "Device stats", "Switch off" } };
     if (row < row_top || row >= row_top + ROWS_SEEN) return;
     const int y = ROW_Y(row - row_top);
     const bool chosen = row == row_at;
@@ -1386,6 +1568,49 @@ static void draw_row_buttons(void) {
     else if (row_at == ROW_OUT || row_at == ROW_LIGHTS || row_at == ROW_WHO || row_at == ROW_LANGUAGE) act = ART_L_CHANGE;
     else if (row_at == ROW_OFF || (row_at == ROW_GAME && !game_ready())) act = -1;
     draw_buttons(less, ART_L_UP, act, ART_L_DOWN, ART_L_BACK);
+}
+
+/* ---- the wardrobe ---- */
+static int wear_at;                      /* the outfit on show */
+static uint32_t wear_since;
+static bool has_it(int outfit) { return level_now(&level) >= outfit_level(outfit); }
+static void draw_wear_buttons(void) { draw_buttons(-1, ART_L_PREV, -1, ART_L_NEXT, ART_L_BACK); }
+
+static void draw_wear(uint32_t now) {
+    for (unsigned i = 0; i < SCENE_W * SCENE_H; i++) scene[i] = wall();
+    const bool mine = has_it(wear_at);
+    const uint32_t t = now - wear_since;
+    const float pop = t < 360u ? 0.09f * sinf((float)t / 57.0f) * (1.0f - (float)t / 360.0f) : 0.0f, breath = pop + 0.012f * sinf((float)(now % 100000u) / 330.0f);
+    for (int y = -7; y <= 7; y++) {                                      /* a little stage */
+        const int half = (int)(sqrtf(1.0f - (float)(y * y) / 56.0f) * 74.0f);
+        for (int x = 128 - half; x <= 128 + half; x++) scene[(126 + y) * SCENE_W + x] = ground();
+    }
+    try_on = wear_at;
+    wear_room = 122;
+    if (!mine) { white = 15; light_color = RGB(24, 10, 26); }
+    const int face = now % 3700u < 160u ? ART_FACE_BLINK : ART_FACE_HAPPY;
+    stamp_her(pet.nugget ? face + ART_NUG_HAPPY - ART_FACE_HAPPY : face, 128, 128, 1.0f - breath, 1.0f + breath, 0.0f, mine);
+    white = 0;
+    light_color = WHITE;
+    wear_room = 148;
+    try_on = -1;
+    if (mine && wear_at && t < 1100u) floaters(ART_STAR, t, 4);
+    char v[48];
+    if (mine) snprintf(v, sizeof v, "%s", wear_at || pet.nugget ? wardrobe[wear_at].name[pet.english] : pet.english ? "Princess dress" : "Váy công chúa");
+    else snprintf(v, sizeof v, pet.english ? "Unlocks at Lv %d" : "Mở ở Lv %d", outfit_level(wear_at));
+    centered(SCENE_H - BAND - 4, v, mine ? WHITE : accent());
+    st7789_set_window(32, SCENE_Y, SCENE_W, SCENE_H);
+    st7789_blit(scene, SCENE_W * SCENE_H);
+}
+
+static void draw_wear_screen(void) {
+    st7789_clear(wall());
+    int have = 0;
+    for (int i = 1; i < OUTFITS; i++) have += has_it(i);
+    char v[40];
+    snprintf(v, sizeof v, pet.english ? "Outfits  %d/%d" : "Trang phục  %d/%d", have, OUTFITS - 1);
+    put_text(((int)ST7789_W - (int)text_width(v, v + strlen(v))) / 2, 4, v, v + strlen(v), WHITE, wall());
+    draw_wear_buttons();
 }
 
 static void draw_rows(void) {
@@ -1758,8 +1983,13 @@ static void draw_leds(uint32_t now) {
         level = t < 2000u ? t / 10u : (4000u - t) / 10u;
     }
     static const uint8_t bright[3] = { 50, 44, 50 };
-    const bool grows = evolve_at && screen == ON_PET;
-    if (grows) {                                                    /* they flicker with it, then flash */
+    const bool ups = up_at && !evolve_at && screen == ON_PET, grows = (evolve_at || up_at) && screen == ON_PET;
+    if (ups) {
+        const uint32_t up = now - up_at;
+        const bool out = up_gift && up >= UP_OPENS;
+        c = out && !pet.nugget ? pink : gold;
+        level = up_gift && up >= UP_SHAKES && !out ? (up / 70u % 2u ? 180u : 30u) : 60u + 140u * (900u - up % 900u) / 900u;
+    } else if (grows) {                                                    /* they flicker with it, then flash */
         const uint32_t up = now - evolve_at;
         c = up < EVOLVE_BURST ? bright : pet.nugget ? gold : pink;
         level = up < EVOLVE_LIGHT ? up * 100u / EVOLVE_LIGHT : up < EVOLVE_BURST ? ((int)evolve_turns(up) & 1 ? 200u : 50u) : up < EVOLVE_BURST + 1000u ? 200u : 120u;
@@ -1993,6 +2223,7 @@ static void care(action_t a, uint32_t now) {
 
 /* Testing over USB: a y g b r press gray yellow green blue red. */
 static bool usb_talk;                    /* t: holds blue until the next t */
+static bool up_ask;                      /* U: shows a new level with a present; nothing really changes */
 static bool evolve_ask;                  /* E: shows how it grows */
 static uint8_t usb_buttons(void) {
     static const char keys[] = "aygbr";
@@ -2001,6 +2232,7 @@ static uint8_t usb_buttons(void) {
     if (c == 'A' || c == 'B' || c == 'W' || c == 'X' || c == 'N') status_heard((char)c);
     if (c == 't') usb_talk = !usb_talk;
     if (c == 'E') evolve_ask = true;
+    if (c == 'U') up_ask = true;
     if (c == 'L') learn_tell();
     if (c == 2 && !rec_active() && talk == TALK_OFF) {       /* load_game.py */
         music_stop();
@@ -2214,6 +2446,7 @@ int main(void) {
     alarm_t alarm_saved = alarm_set;
     life_t life_saved = life;
     uint16_t days_saved = grow.days, points_saved = level.points;
+    level_shown = level_now(&level);
     uint32_t start = to_ms_since_boot(get_absolute_time());
     press_at = start;
     uint32_t second_at = start, frame_at = start, led_at = start, saved_at = start, needy_at = start;
@@ -2400,6 +2633,7 @@ int main(void) {
                     grow = (grow_t){ 0 };
                     level = (level_t){ 0 };
                     grew = leveled = false;
+                    level_shown = 1;
                     DIAG("[pet] a new one\n");
                     redraw = save_now = true;
                     needy_at = now;
@@ -2423,6 +2657,23 @@ int main(void) {
                 static int show;
                 if (!pet.asleep && react == R_NONE && talk == TALK_OFF) { evolve_begin(1 + show, true, now); show ^= 1; break; }
             }
+            if (up_at) {
+                press_at = now;
+                const uint32_t up = now - up_at;
+                if (up_gift && !up_opened && up >= UP_OPENS) { up_opened = true; play(snd_gift, sizeof snd_gift / sizeof snd_gift[0]); }
+                if (up < (up_gift ? UP_GIFT_MS : UP_MS) && !(pressed && up > 700u)) break;
+                up_at = 0;
+                if (up_only_shown || !up_gift) break;
+                life.wear = (uint8_t)up_gift;                    /* it keeps the new one on */
+                save_now = true;
+                SAY(SAY_LOVE, snd_love);
+                break;
+            }
+            if (up_ask) {
+                up_ask = false;
+                static int show;
+                if (!pet.asleep && react == R_NONE && talk == TALK_OFF) { show = show % (OUTFITS - 1) + 1; up_begin(outfit_level(show), show, true, now); break; }
+            }
             if (talk == TALK_OFF && want_talk && mic_ok && !pet.asleep) { blue_armed = false; talk_begin(now); }
             if (talk == TALK_LISTEN) {
                 talk_listen(now);
@@ -2436,13 +2687,16 @@ int main(void) {
             }
             if (grew && react == R_NONE && !pet.asleep && !missed_at) {
                 evolve_begin(level_age(&level), false, now);
-                grew = leveled = false;
+                grew = false;
+                leveled = outfit_new(level_shown, level_now(&level)) != OUTFIT_NONE;     /* one it got on the way */
+                if (!leveled) level_shown = level_now(&level);
                 break;
             }
             if (leveled && !grew && react == R_NONE && !pet.asleep && !missed_at && !better_at) {
                 leveled = false;
-                level_at = now | 1u;
-                play(snd_level, sizeof snd_level / sizeof snd_level[0]);
+                up_begin(level_now(&level), outfit_new(level_shown, level_now(&level)), false, now);
+                level_shown = level_now(&level);
+                break;
             }
             if (longed && react == R_NONE && !pet.asleep) {
                 longed = false;
@@ -2548,6 +2802,13 @@ int main(void) {
                 redraw = true;
                 SAY(SAY_HELLO, snd_hello);                    /* says hello in its own voice */
                 break;
+            case ROW_WEAR:
+                screen = ON_WEAR;
+                save_now = true;
+                wear_at = wearing();
+                wear_since = now;
+                if (screen_ok) draw_wear_screen();
+                break;
             case ROW_LANGUAGE:
                 pet.english = !pet.english;
                 redraw = true;
@@ -2565,6 +2826,17 @@ int main(void) {
             if (radio_new && screen_ok) draw_radio();
             radio_new = false;
             break;
+        case ON_WEAR: {
+            if (red_tap) { screen = ON_SETTINGS; redraw = save_now = true; break; }
+            const int step = pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE) ? 1 : pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW) ? OUTFITS - 1 : 0;
+            if (step) {
+                wear_at = (wear_at + step) % OUTFITS;
+                wear_since = now;
+                if (has_it(wear_at)) { life.wear = (uint8_t)wear_at; PLAY(snd_beep); }
+                if (screen_ok) draw_wear_buttons();
+            }
+            break;
+        }
         case ON_KNOWN:
             if (red_tap) { talk_stop(); screen = ON_SETTINGS; redraw = true; break; }
             known_step(pressed, now);
@@ -2685,11 +2957,13 @@ int main(void) {
                 shown = pet;
             }
             if (screen == ON_WELCOME && now - frame_at >= 40u) { frame_at = now; draw_opening(now); }
+            if (screen == ON_WEAR && now - frame_at >= 40u) { frame_at = now; draw_wear(now); }
             if (screen == ON_ALARM && now - frame_at >= 40u) { frame_at = now; draw_scene(now); }
             if (screen == ON_PET && talk != TALK_LISTEN && now - frame_at >= 40u) {
                 frame_at = now;
                 if (life.dead) draw_star(now, grow.days);
                 else if (evolve_at) draw_evolve(now);
+                else if (up_at) draw_up(now);
                 else draw_scene(now);
                 if (shown.love != pet.love) draw_hearts();
                 if (shown.full != pet.full || shown.fun != pet.fun || shown.rest != pet.rest) draw_meters();

@@ -386,6 +386,22 @@ def limb(d, pts, bare=0):
     """An arm in a long pink glove; `bare` is where the glove starts along it."""
     line(d, pts, 11, LINE)
     line(d, pts, 7, GLOVE)
+    if SLEEVE:
+        (a, b), (x, y) = pts[-2], pts[-1]
+        long = math.hypot(x - a, y - b) or 1
+        ux, uy = (x - a) / long, (y - b) / long
+        wide = {"AODAI": 6.5, "HANFU": 10, "SHANGHAI": 9.5}[LOOK]
+        for w, c in ((3.2, FUR_SHADE if LOOK == "SHANGHAI" else LINE), (0, SLEEVE)):
+            curve(d, [pts[0], pts[1], (x - ux * 2, y - uy * 2)] if len(pts) > 2 else pts, 9 + w, wide * 2 + w, c)
+        if LOOK == "SHANGHAI":                                         # tufts of fur
+            for k in range(5):
+                t = .2 + k * .19
+                q = [(1 - t) ** 2 * p0 + 2 * t * (1 - t) * p1 + t * t * p2 for p0, p1, p2 in zip(pts[0], pts[1], (x, y))]
+                line(d, [(q[0] - 3, q[1] - 2), (q[0] + 1, q[1] + 2.5)], 1.3, FUR_SHADE)
+        elif LOOK == "AODAI":
+            ell(d, x - ux * 5, y - uy * 5, 1.8, 1.8, fill=(240, 140, 118, 255)); ell(d, (a + pts[0][0]) / 2, (b + pts[0][1]) / 2, 1.6, 1.6, fill=(240, 140, 118, 255))
+        else:
+            line(d, [(x - uy * 9 - ux * 2, y + ux * 9 - uy * 2), (x + uy * 9 - ux * 2, y - ux * 9 - uy * 2)], 1.6, (244, 170, 186, 255))
 
 
 def hand(d, x, y, bracelet=None):
@@ -403,12 +419,242 @@ def wand(d, x, y, tilt):
     gem(d, tx, ty - 5, 3.8)
 
 
+# ---- whole looks: other dresses ----
+LOOK, SLEEVE = None, None
+SAGE, WHITE_FUR, FUR_SHADE = (196, 216, 194, 255), (246, 242, 242, 255), (204, 194, 200, 255)
+AMBER, FUR, FUR_IN = (176, 74, 30, 255), (250, 214, 210, 255), (246, 168, 172, 255)
+CLOTH = {                                                              # dress, light, dark
+    "SATIN": ((236, 212, 160, 255), (252, 238, 204, 255), (206, 172, 112, 255)),
+    "MINT": ((190, 226, 208, 255), (222, 244, 232, 255), (140, 192, 170, 255)),
+    "FLORAL": ((160, 206, 206, 255), (190, 226, 224, 255), (112, 166, 170, 255)),
+    "BEACH": ((255, 246, 240, 255), (255, 250, 246, 255), (236, 134, 170, 255)),
+    "BROCADE": ((250, 238, 232, 255), (255, 247, 242, 255), (222, 170, 178, 255)),
+    "AODAI": ((200, 186, 222, 255), (218, 206, 236, 255), (158, 140, 190, 255)),
+    "HANFU": ((250, 214, 218, 255), (255, 242, 238, 255), (232, 128, 142, 255)),
+    "SHANGHAI": ((240, 216, 198, 255), (252, 234, 220, 255), (204, 166, 142, 255)),
+    "LACE": ((248, 246, 252, 255), (255, 255, 255, 255), (200, 194, 216, 255)),
+}
+
+
+def dressed(look, picture):
+    """The same picture, with one of the looks on."""
+    global LOOK, SLEEVE, DRESS, DRESS_LIGHT, DRESS_DARK, GLOVE
+    was = DRESS, DRESS_LIGHT, DRESS_DARK, GLOVE
+    LOOK, (DRESS, DRESS_LIGHT, DRESS_DARK), GLOVE = look, CLOTH[look], SKIN
+    SLEEVE = {'AODAI': CLOTH['AODAI'][0], 'HANFU': SAGE, 'SHANGHAI': WHITE_FUR}.get(look)
+    img = picture()
+    SLEEVE = None
+    LOOK, (DRESS, DRESS_LIGHT, DRESS_DARK, GLOVE) = None, was
+    return img
+
+
+def petals(d, x, y, r, fill, middle, rim=(150, 70, 110, 255), n=5):
+    for k in range(n):
+        a = k * 2 * math.pi / n - math.pi / 2
+        ell(d, x + r * .62 * math.cos(a), y + r * .62 * math.sin(a), r * .52, r * .52, fill=fill, outline=rim, width=r / 9)
+    ell(d, x, y, r * .34, r * .34, fill=middle)
+
+
+def fluffy_ears(d, x0=38, x1=98, top=7, band=24):
+    """Soft pink ears on a band, with a lilac flower at one of them."""
+    mid, rim = (x0 + x1) / 2, (206, 130, 142, 255)
+    pts = [(x0 - 4 + (x1 - x0 + 8) * i / 12, band + 3 - 12 * math.sin(math.pi * i / 12)) for i in range(13)]
+    line(d, pts, 8, rim); line(d, pts, 5.6, FUR)
+    for x, s in ((x0, -1), (x1, 1)):
+        ear = [(x - 13 * s, band - 7), (x - 5 * s, top + 1), (x + 5 * s, top - 2), (x + 10 * s, top + 4), (x + 11 * s, band + 3)]
+        for w, c in ((8, rim), (5, FUR)):
+            d.polygon([(p * S, q * S) for p, q in ear], fill=c); line(d, ear + [ear[0]], w, c)
+        poly(d, [(x + 5 * s, top + 3), (x + 8 * s, band - 1), (x - 5 * s, band - 5)], FUR_IN, 0)
+    petals(d, x0 + 6, band - 1, 8.4, (206, 176, 230, 255), (250, 200, 50, 255), (150, 116, 186, 255))
+
+
+def handbag(d, x, y, kind):
+    if kind == "MINT":                                                 # pink stripes, two handles, a heart
+        arc(d, x - 2, y - 7, 6, 9, 180, 360, 2.2, (236, 150, 178, 255)); arc(d, x + 3, y - 7, 6, 9, 180, 360, 1.6, (244, 176, 198, 255))
+        d.rounded_rectangle([(x - 11) * S, (y - 7) * S, (x + 11) * S, (y + 8) * S], radius=4 * S, fill=(255, 214, 226, 255), outline=LINE, width=int(1.5 * S))
+        for k in (-7, -2, 3, 8):
+            line(d, [(x + k - 2, y + 6), (x + k + 1, y - 5)], 2, (246, 162, 190, 255))
+        d.ellipse([(x - 5) * S, (y + 3) * S, (x + 1) * S, (y + 11) * S], fill=(255, 190, 210, 255), outline=LINE, width=int(S))
+    else:
+        d.rounded_rectangle([(x - 9) * S, (y - 6) * S, (x + 9) * S, (y + 7) * S], radius=3 * S, fill=(84, 48, 42, 255), outline=(44, 24, 26, 255), width=int(1.5 * S))
+        line(d, [(x - 8, y), (x + 8, y)], 1.2, (122, 78, 66, 255)); ell(d, x, y + 1, 2.4, 2.2, outline=(255, 208, 96, 255), width=1.4)
+
+
+def look_behind(d):
+    """Long loose hair instead of the bun, or something else."""
+    if LOOK == "LACE":                                                 # the veil
+        for w, c in ((5, (186, 180, 206, 255)), (0, (226, 224, 240, 255))):
+            for s in (-1, 1):
+                curve(d, [(68 + 14 * s, 14), (68 + 48 * s, 18), (68 + 42 * s, 84), (68 + 51 * s, 121)], 18 + w, 11 + w, c)
+                curve(d, [(68 + 40 * s, 50), (68 + 44 * s, 90), (68 + 45 * s, 120)], 1.6, 1.2, (250, 249, 255, 255)) if not w else None
+    if LOOK == "SHANGHAI":
+        ell(d, 90, 14, 15, 11, fill=HAIR); ell(d, 74, 11, 14, 9, fill=HAIR)
+        arc(d, 90, 14, 9, 6, 190, 330, 1.8, HAIR_LIGHT)
+        return
+    if LOOK == "HANFU":                                                # hair up in a wide crown
+        ell(d, 68, 13, 22, 12, fill=HAIR); arc(d, 68, 14, 14, 7, 200, 340, 1.8, HAIR_LIGHT)
+        return
+    if LOOK == "BROCADE":                                              # shorter
+        for s in (-1, 1):
+            curve(d, [(68 + 28 * s, 44), (68 + 48 * s, 62), (68 + 30 * s, 84)], 24, 8, HAIR)
+        return
+    for s in (-1, 1):
+        X = lambda v: 68 + v * s
+        curve(d, [(X(26), 40), (X(50), 62), (X(30), 86), (X(42), 112)], 26, 7, HAIR)
+        curve(d, [(X(22), 44), (X(34), 72), (X(22), 90), (X(30), 108)], 22, 7, HAIR)
+        curve(d, [(X(34), 46), (X(46), 66), (X(34), 86), (X(41), 104)], 2.2, .8, HAIR_LIGHT)
+
+
+def look_dress(d):
+    """What is different from the princess dress: straps, sleeves and patterns."""
+    if LOOK == "AODAI":                                                # high collar, long panel over white trousers
+        poly(d, [(56, 87), (62, 85), (74, 85), (80, 87), (82, 102), (54, 102)], DRESS, 1.8)
+        poly(d, [(62, 81), (74, 81), (75, 87), (61, 87)], DRESS_LIGHT, 1.4)
+        poly(d, [(54, 102), (82, 102), (88, 121), (48, 121)], DRESS, 1.8)
+        line(d, [(54, 103), (49, 119)], 1.6, DRESS_DARK); line(d, [(82, 103), (87, 119)], 1.6, DRESS_DARK)
+        for x, y in ((60, 94), (75, 92), (68, 101), (57, 111), (71, 112), (81, 115), (64, 118)):
+            for k in (-1, 0, 1):
+                ell(d, x + 2 * k, y - abs(k) * 1.4, 1.5, 1.4, fill=(240, 140, 118, 255))
+        return
+    if LOOK == "HANFU":
+        poly(d, [(54, 92), (82, 92), (92, 122), (44, 122)], DRESS_LIGHT, 1.8)
+        for x, c in ((55, (250, 190, 200, 255)), (62, (196, 226, 226, 255)), (74, (196, 226, 226, 255)), (81, (250, 190, 200, 255))):
+            poly(d, [(68 + (x - 68) * .8 - 1.6, 97), (68 + (x - 68) * .8 + 1.6, 97), (68 + (x - 68) * 1.45 + 2.4, 120.6), (68 + (x - 68) * 1.45 - 2.4, 120.6)], c, 0)
+        line(d, [(55, 94), (81, 94)], 4.6, (232, 96, 118, 255)); line(d, [(56, 94), (80, 94)], 1.4, (255, 226, 190, 255))
+        for x, y in ((53, 113), (68, 109), (84, 114), (69, 118)):
+            petals(d, x, y, 3.4, (240, 104, 126, 255), (255, 220, 120, 255), (190, 60, 90, 255))
+        for s in (-1, 1):                                              # the open robe
+            poly(d, [(68 + 9 * s, 84), (68 + 17 * s, 86), (68 + 19 * s, 102), (68 + 31 * s, 121), (68 + 22 * s, 122), (68 + 13 * s, 100)], SAGE, 1.6)
+            line(d, [(68 + 9 * s, 85), (68 + 13.4 * s, 100), (68 + 21 * s, 120)], 2, (250, 244, 226, 255))
+        poly(d, [(61, 84), (75, 84), (79, 91), (57, 91)], SKIN, 0)
+        return
+    poly(d, [(52, 90), (57, 86), (79, 86), (84, 90), (83, 95), (53, 95)], SKIN, 1.6)
+    top = [(54, 93), (61, 91), (68, 94), (75, 91), (82, 93), (81, 102), (55, 102)]
+    if LOOK == "FLORAL":
+        poly(d, [(56, 94), (70, 85), (80, 92), (81, 102), (55, 102)], DRESS_LIGHT, 1.8)
+        line(d, [(70, 86), (76, 82)], 2.4, DRESS_DARK)
+    else:
+        for x in (57, 79) if LOOK != "BROCADE" else ():
+            line(d, [(x, 86), (x, 93)], 1.6, DRESS_DARK)
+        poly(d, top, DRESS_LIGHT, 1.8)
+    line(d, [(55, 102), (81, 102)], 2, DRESS_DARK)
+    if LOOK == "FLORAL":
+        for i, (x, y) in enumerate(((49, 110), (58, 107), (66, 113), (76, 108), (86, 112), (62, 97), (74, 96))):
+            line(d, [(x - 3.4, y + 1.6), (x + 3.4, y + 1.6)], 1.6, (76, 118, 92, 255))
+            ell(d, x, y, 2.7, 2.5, fill=((240, 122, 104, 255), (255, 240, 236, 255), (250, 166, 150, 255))[i % 3])
+            ell(d, x, y, 1, .9, fill=(200, 72, 72, 255) if i % 3 != 1 else (244, 190, 90, 255))
+    elif LOOK == "BROCADE":                                            # blossom branches with a little gold
+        for a, b in (((47, 113), (60, 106)), ((70, 114), (84, 107)), ((58, 99), (68, 95)), ((72, 100), (79, 96))):
+            line(d, [a, b], 1.1, (196, 164, 110, 255))
+        for i, (x, y) in enumerate(((49, 111), (57, 107), (65, 112), (74, 111), (82, 108), (89, 113), (61, 97), (75, 98))):
+            petals(d, x, y, 3, ((226, 128, 146, 255), (246, 186, 194, 255))[i % 2], (214, 176, 96, 255), (176, 84, 106, 255))
+    elif LOOK == "SHANGHAI":                                           # sequins in a diamond pattern, a feather collar
+        for i in range(-3, 4):
+            line(d, [(68 + i * 6, 104), (68 + i * 8 + 5, 115)], .9, DRESS_DARK); line(d, [(68 + i * 6 + 3, 104), (68 + i * 8 - 4, 115)], .9, DRESS_DARK)
+        for x, y in ((50, 111), (60, 108), (68, 113), (77, 107), (87, 112), (62, 98), (74, 98)):
+            sparkle(d, x, y, 2.4)
+        for y in (95, 99):
+            ell(d, 68, y, .9, .9, fill=(110, 84, 80, 255))
+        for s in (-1, 1):                                              # the coat, off the shoulders
+            for w, c in ((3, FUR_SHADE), (0, WHITE_FUR)):
+                curve(d, [(68 + 17 * s, 92), (68 + 25 * s, 100), (68 + 27 * s, 114)], 11 + w, 13 + w, c)
+            for x, y in ((21, 97), (25, 104), (28, 111), (24, 114)):
+                line(d, [(68 + x * s - 2, y - 2), (68 + x * s + 1, y + 2)], 1.2, FUR_SHADE)
+            for k in range(5):
+                a = .3 + k * .32
+                line(d, [(68 + 7 * s, 87), (68 + s * (7 + 13 * math.cos(a - .5)), 87 - 7 * math.sin(a - .9))], 3, (238, 226, 212, 255))
+    elif LOOK == "LACE":
+        for i in range(8):                                             # a lace edge
+            ell(d, 43 + i * 7.2, 115, 2.8, 2.2, fill=(255, 255, 255, 255), outline=(196, 190, 214, 255), width=.8)
+        for x, y in ((52, 109), (68, 110), (84, 109)):
+            petals(d, x, y, 3.2, (255, 255, 255, 255), (226, 220, 240, 255), (190, 184, 210, 255))
+        for y in (95, 98.5):
+            line(d, [(66, y), (70, y + 3)], .9, (170, 162, 190, 255)); line(d, [(70, y), (66, y + 3)], .9, (170, 162, 190, 255))
+        ell(d, 68, 92, 1.7, 1.9, fill=(222, 150, 96, 255))
+    elif LOOK == "MINT":
+        curve(d, [(47, 109), (68, 112), (89, 109)], 1.8, 1.8, DRESS_DARK)
+        poly(d, [(68, 97), (62, 94), (62, 100)], DRESS, 1); poly(d, [(68, 97), (74, 94), (74, 100)], DRESS, 1)
+        for x, s in ((51, -1), (85, 1)):                               # bows on the sleeves, with long ends
+            curve(d, [(x, 95), (x + 7 * s, 100), (x + 6 * s, 111)], 6, 4.4, LINE); curve(d, [(x, 95), (x + 7 * s, 100), (x + 6 * s, 111)], 4, 2.6, DRESS)
+            ell(d, x, 95, 6.4, 4.6, fill=DRESS_LIGHT, outline=LINE, width=1.5); ell(d, x + 3 * s, 95, 1.7, 2, fill=DRESS_DARK)
+    elif LOOK == "BEACH":
+        for i in range(-3, 4):
+            line(d, [(68 + i * 4.4, 103), (68 + i * 7.8, 115.4)], 2.8, DRESS_DARK)
+        for i in (-2, 0, 2):
+            line(d, [(68 + i * 4.6, 95.4), (68 + i * 4.6, 101)], 2.8, DRESS_DARK)
+    else:                                                              # satin folds, soft white flowers
+        for x in (52, 84):
+            ell(d, x, 94, 5.6, 4, fill=DRESS_LIGHT, outline=LINE, width=1.5)
+        curve(d, [(57, 95), (68, 101), (79, 95)], 1.4, 1.4, DRESS_DARK)
+        for x, y in ((51, 111), (63, 109), (75, 112), (86, 110)):
+            petals(d, x, y, 3, (255, 250, 236, 255), DRESS_DARK, (230, 208, 160, 255))
+
+
+def look_top(d):
+    if LOOK in ("SATIN", "MINT"):
+        fluffy_ears(d)
+    elif LOOK == "LACE":                                               # the veil's edge round her face, with flowers
+        for s in (-1, 1):
+            edge = [(68, 9), (68 + 44 * s, 10), (68 + 44 * s, 56), (68 + 40 * s, 92)]
+            curve(d, edge, 9, 7, (196, 190, 214, 255)); curve(d, edge, 6.4, 4.8, (250, 249, 255, 255))
+            for x, y in ((14, 12), (30, 24), (38, 42), (41, 60), (41, 78)):
+                petals(d, 68 + x * s, y, 4, (255, 255, 255, 255), (222, 214, 238, 255), (182, 174, 206, 255))
+    elif LOOK == "HANFU":
+        for s in (-1, 1):                                              # pearls, silver flowers, long tassels
+            for k in range(6):
+                a = math.radians(20 + k * 17)
+                ell(d, 68 + s * 40 * math.cos(a), 46 - 36 * math.sin(a), 2, 2, fill=JEWEL, outline=(176, 168, 190, 255), width=.7)
+            for dx, h in ((34, 20), (38, 24), (42, 18)):
+                line(d, [(68 + dx * s, 38), (68 + dx * s, 38 + h)], 1.2, (214, 208, 226, 255)); ell(d, 68 + dx * s, 39 + h, 1.8, 2.2, fill=JEWEL)
+            petals(d, 68 + 37 * s, 36, 5, (232, 236, 240, 255), (255, 214, 120, 255), (150, 150, 170, 255))
+        petals(d, 68, 13, 7, (236, 240, 236, 255), (255, 214, 120, 255), (150, 160, 160, 255))
+    elif LOOK == "SHANGHAI":
+        for x, y in ((56, 14), (88, 24)):
+            petals(d, x, y, 4, (232, 60, 84, 255), (255, 214, 120, 255), (150, 24, 50, 255))
+    elif LOOK == "BEACH":
+        line(d, [(42, 25), (94, 25)], 2.4, (24, 20, 32, 255))          # sunglasses, pushed up
+        for x in (56, 80):
+            d.rounded_rectangle([(x - 11) * S, 17 * S, (x + 11) * S, 31 * S], radius=5 * S, fill=(30, 24, 36, 255), outline=(120, 104, 140, 255), width=int(S))
+            line(d, [(x - 6, 27), (x - 2, 20)], 2.4, (104, 94, 130, 255))
+        petals(d, 32, 34, 12, (255, 104, 146, 255), (255, 214, 90, 255), (196, 40, 92, 255), 6)
+
+
+def look_bag(d, pose):
+    if LOOK in ("BEACH", "AODAI", "LACE", "HANFU"):
+        if LOOK == "HANFU" and pose in ("down", "up"):                 # the round fan
+            x, y = (28, 78) if pose == "down" else (112, 60)
+            line(d, [(x, y), (x + 1, y + 16)], 2.4, (196, 160, 100, 255))
+            for k in range(6):
+                a = k * math.pi / 3
+                ell(d, x + 6 * math.cos(a), y - 4 + 5.4 * math.sin(a), 6, 5.6, fill=LINE)
+            for k in range(6):
+                a = k * math.pi / 3
+                ell(d, x + 6 * math.cos(a), y - 4 + 5.4 * math.sin(a), 4.8, 4.4, fill=(242, 246, 238, 255))
+            petals(d, x, y - 4, 4.4, (240, 130, 148, 255), (255, 220, 120, 255), (190, 70, 96, 255))
+        if LOOK == "LACE" and pose in ("down", "up"):                  # the starfish on her arm
+            x, y = (42, 97) if pose == "down" else (38, 88)
+            sparkle(d, x, y, 5.4, (224, 160, 84, 255)); ell(d, x, y, 1.6, 1.6, fill=(255, 220, 150, 255))
+        return
+    if LOOK == "MINT":
+        if pose == "down":
+            handbag(d, 104, 121, "MINT")
+        elif pose == "up":
+            handbag(d, 113, 88, "MINT")
+        return
+    chain = [(54, 88), (44, 98), (39, 104)]
+    line(d, chain, 2.6, (120, 80, 30, 255)); line(d, chain, 1.2, (255, 214, 110, 255))
+    handbag(d, 38, 110, "SATIN")
+
+
 def girl(pose="down", face=None, blush=(255, 168, 176, 255), blush_r=6.5):
     img, d = canvas(GW, GH)
     cx = 68
     ell(d, cx, 50, 42, 39, fill=HAIR)                                  # hair behind
-    ell(d, 100, 20, 14, 13, fill=HAIR)                                 # the bun
-    arc(d, 100, 20, 8, 7, 190, 330, 1.8, HAIR_LIGHT)
+    if LOOK:
+        look_behind(d)
+    else:
+        ell(d, 100, 20, 14, 13, fill=HAIR)                             # the bun
+        arc(d, 100, 20, 8, 7, 190, 330, 1.8, HAIR_LIGHT)
     for x in (59, 77):                                                 # legs, shoes with bows
         d.rectangle([(x - 4) * S, 116 * S, (x + 4) * S, 126 * S], fill=SKIN)
         ell(d, x, 127, 8, 5, fill=DRESS_LIGHT, outline=LINE, width=1.8)
@@ -427,16 +673,19 @@ def girl(pose="down", face=None, blush=(255, 168, 176, 255), blush_r=6.5):
     poly(d, [(56, 100), (46, 108), (39, 116)] + hem + [(97, 116), (90, 108), (80, 100)], DRESS, 2)
     for a, b in (((62, 104), (55, 115)), ((68, 104), (68, 116)), ((74, 104), (81, 115))):
         line(d, [a, b], 1.5, DRESS_DARK)
-    for i in range(7):
+    for i in range(0 if LOOK else 7):
         ell(d, 44 + i * 8, 112.5, 1.2, 1.2, fill=JEWEL)
     d.rectangle([63 * S, 78 * S, 73 * S, 90 * S], fill=SKIN)
-    poly(d, [(54, 88), (61, 86), (68, 89), (75, 86), (82, 88), (81, 102), (55, 102)], DRESS_LIGHT, 2)
-    line(d, [(55, 102), (81, 102)], 3, DRESS_DARK)
-    for s in (-1, 1):                                                  # waist bow
-        poly(d, [(68, 102), (68 + 8 * s, 98), (68 + 8 * s, 106)], GEM, 1.2)
-    ell(d, 68, 102, 2, 2, fill=GEM, outline=LINE, width=1)
-    for x in (53, 83):
-        ell(d, x, 90, 7.5, 6.5, fill=DRESS, outline=LINE, width=1.8)
+    if LOOK:
+        look_dress(d)
+    else:
+        poly(d, [(54, 88), (61, 86), (68, 89), (75, 86), (82, 88), (81, 102), (55, 102)], DRESS_LIGHT, 2)
+        line(d, [(55, 102), (81, 102)], 3, DRESS_DARK)
+        for s in (-1, 1):                                                  # waist bow
+            poly(d, [(68, 102), (68 + 8 * s, 98), (68 + 8 * s, 106)], GEM, 1.2)
+        ell(d, 68, 102, 2, 2, fill=GEM, outline=LINE, width=1)
+        for x in (53, 83):
+            ell(d, x, 90, 7.5, 6.5, fill=DRESS, outline=LINE, width=1.8)
     # head
     ell(d, cx, 54, 35, 29.5, fill=SKIN, outline=LINE, width=1.8)
     for i in range(7):                                                 # necklace
@@ -465,24 +714,34 @@ def girl(pose="down", face=None, blush=(255, 168, 176, 255), blush_r=6.5):
     curve(d, [(101, 40), (112, 62), (97, 74), (107, 92)], 8, 1.4, HAIR)
     curve(d, [(48, 23), (39, 31), (35, 41)], 2.4, .8, HAIR_LIGHT)
     curve(d, [(84, 21), (93, 28), (98, 38)], 2.4, .8, HAIR_LIGHT)
-    # tiara
-    base = [(50 + 36 * i / 12, 18.5 - 5 * math.sin(math.pi * i / 12)) for i in range(13)]
-    side = ((55, 16, 6), (62, 14, 8), (74, 14, 8), (81, 16, 6))
-    for w, col in ((3.6, LINE), (1.9, SILVER)):
+    if LOOK:
+        look_top(d)
+        look_bag(d, pose)
+    else:
+        # tiara
+        base = [(50 + 36 * i / 12, 18.5 - 5 * math.sin(math.pi * i / 12)) for i in range(13)]
+        side = ((55, 16, 6), (62, 14, 8), (74, 14, 8), (81, 16, 6))
+        for w, col in ((3.6, LINE), (1.9, SILVER)):
+            for x, y, h in side:
+                line(d, [(x - 4, y), (x, y - h), (x + 4, y)], w, col)
+            line(d, [(62, 14), (68, 2.4), (74, 14)], w + .3, col)
+            line(d, base, w + .8, col)
         for x, y, h in side:
-            line(d, [(x - 4, y), (x, y - h), (x + 4, y)], w, col)
-        line(d, [(62, 14), (68, 2.4), (74, 14)], w + .3, col)
-        line(d, base, w + .8, col)
-    for x, y, h in side:
-        ell(d, x, y - h, 1.6, 1.6, fill=GEM)
-    gem(d, 68, 9, 3.6)
+            ell(d, x, y - h, 1.6, 1.6, fill=GEM)
+        gem(d, 68, 9, 3.6)
     # hands go on last
     if pose == "up":
-        wand(d, 112, 72, .35)
+        if not LOOK:
+            wand(d, 112, 72, .35)
         hand(d, 24, 72, [(23, 80), (31, 77)]); hand(d, 112, 72)
+        if LOOK:
+            line(d, [(105, 77), (113, 80)], 3, AMBER)
     elif pose == "down":
-        wand(d, 29, 90, -.4)
+        if not LOOK:
+            wand(d, 29, 90, -.4)
         hand(d, 29, 90); hand(d, 102, 109, [(96, 104), (103, 101)])
+        if LOOK:
+            line(d, [(35, 93), (32, 100)], 3, AMBER)
     elif pose == "hips":
         hand(d, 50, 108); hand(d, 86, 108)
     elif pose == "hug":
@@ -599,12 +858,214 @@ def text(lines, w, h, biggest, gap=1.18):
     return img
 
 
+# ---- outfits, worn over the character ----
+def w_santa():
+    img, d = canvas(98, 62)
+    red, dark, fur = (226, 44, 58, 255), (170, 24, 44, 255), (255, 250, 248, 255)
+    curve(d, [(56, 8), (34, 0), (14, 12), (10, 36)], 25, 9, LINE)
+    poly(d, [(16, 48), (24, 26), (40, 9), (56, 5), (72, 14), (82, 32), (86, 48)], red, 2)
+    curve(d, [(56, 10), (34, 3), (15, 14), (10, 34)], 20, 6, red)
+    curve(d, [(34, 20), (42, 26), (46, 34)], 2.4, 1, dark)
+    curve(d, [(60, 12), (72, 24), (76, 38)], 3, 1, (246, 96, 100, 255))
+    ell(d, 10, 39, 8, 8, fill=fur, outline=(206, 186, 206, 255), width=1.4)
+    line(d, [(13, 50), (50, 45), (87, 50)], 15, (206, 186, 206, 255))
+    line(d, [(13, 50), (50, 45), (87, 50)], 12, fur)
+    return img
+
+
+def w_shades():
+    img, d = canvas(76, 28)
+    line(d, [(3, 8), (73, 8)], 3, (24, 20, 32, 255))
+    for x in (23, 53):
+        d.rounded_rectangle([(x - 13.5) * S, 4 * S, (x + 13.5) * S, 25 * S], radius=9 * S, fill=(255, 196, 70, 255))
+        d.rounded_rectangle([(x - 11.8) * S, 5.6 * S, (x + 11.8) * S, 23.4 * S], radius=8 * S, fill=(30, 24, 44, 255))
+        poly(d, [(x - 7, 8), (x - 2, 8), (x - 7, 19), (x - 10, 16)], (92, 84, 132, 255), 0)
+    return img
+
+
+def w_ears():
+    img, d = canvas(98, 36)
+    fluffy_ears(d, 19, 79, 5, 22)
+    return img
+
+
+def w_flowers():
+    img, d = canvas(96, 34)
+    pts = [(9 + 78 * i / 8, 25 - 15 * math.sin(math.pi * i / 8)) for i in range(9)]
+    line(d, pts, 3, (74, 150, 84, 255))
+    for i, (x, y) in enumerate(pts):
+        if i % 2:
+            ell(d, x - 3, y + 3, 4, 2.4, fill=(98, 184, 104, 255)); ell(d, x + 3, y - 3, 4, 2.4, fill=(98, 184, 104, 255))
+            continue
+        col = ((255, 132, 170, 255), (255, 244, 250, 255), (255, 208, 92, 255))[i // 2 % 3]
+        for k in range(5):
+            a = k * 2 * math.pi / 5 - math.pi / 2
+            ell(d, x + 4.6 * math.cos(a), y + 4.6 * math.sin(a), 4, 4, fill=col, outline=(150, 60, 96, 255), width=.7)
+        ell(d, x, y, 2.8, 2.8, fill=(255, 176, 40, 255) if col[2] > 100 else (240, 110, 60, 255))
+    return img
+
+
+def w_phones():
+    img, d = canvas(108, 72)
+    arc(d, 54, 52, 44, 46, 184, 356, 9, (40, 34, 58, 255)); arc(d, 54, 52, 44, 46, 190, 350, 4.5, (120, 226, 230, 255))
+    for x, s in ((11, 1), (97, -1)):
+        ell(d, x, 52, 9.5, 15, fill=(40, 34, 58, 255)); ell(d, x + 1.5 * s, 52, 6.4, 11, fill=(120, 226, 230, 255))
+        ell(d, x + 1.5 * s, 52, 3, 5.5, fill=(255, 255, 255, 255))
+    return img
+
+
+def w_nonla():
+    img, d = canvas(124, 50)
+    pts = [(62, 2), (120, 38)] + [(120 - 116 * i / 16, 38 + 8 * math.sin(math.pi * i / 16)) for i in range(17)] + [(4, 38)]
+    poly(d, pts, (240, 214, 150, 255), 2.2)
+    poly(d, [(62, 3), (30, 24), (8, 38), (34, 43)], (252, 234, 184, 255), 0)
+    for k in (.3, .5, .7, .88):
+        arc(d, 62, 2 + 36 * k, 58 * k, 8 * k, 6, 174, 1, (196, 160, 92, 255))
+    return img
+
+
+def w_wizard():
+    img, d = canvas(112, 70)
+    poly(d, [(24, 56), (40, 34), (50, 14), (70, 2), (64, 18), (74, 36), (88, 56)], (104, 74, 196, 255), 2.2)
+    poly(d, [(30, 55), (43, 35), (52, 17), (60, 9), (52, 34), (48, 56)], (134, 104, 226, 255), 0)
+    ell(d, 56, 57, 53, 10.5, fill=(84, 56, 170, 255), outline=LINE, width=2)
+    line(d, [(26, 53), (56, 58), (87, 53)], 5.5, (255, 200, 74, 255))
+    for x, y, r in ((52, 38, 5.5), (67, 26, 4), (72, 44, 4)):
+        sparkle(d, x, y, r, (255, 224, 110, 255))
+    return img
+
+
+def w_wings():
+    img, d = canvas(172, 78)
+    feathers = (((12, 46), (42, 0), (76, 9), 19), ((12, 50), (46, 18), (80, 27), 17), ((12, 54), (44, 38), (72, 45), 15), ((12, 58), (36, 54), (56, 62), 13), ((12, 62), (26, 66), (38, 72), 9))
+    for s in (-1, 1):
+        X = lambda v: 86 + v * s
+        for big, col in ((3, (168, 150, 214, 255)), (0, (252, 250, 255, 255))):
+            for a, b, c, w in feathers:
+                curve(d, [(X(a[0]), a[1]), (X(b[0]), b[1]), (X(c[0]), c[1])], w + big, w * .55 + big, col)
+        for a, b, c, w in feathers[:4]:
+            curve(d, [(X(a[0] + 8), a[1] + w * .3), (X(b[0]), b[1] + w * .5), (X(c[0] - 5), c[1] + w * .2)], 1.3, .8, (200, 188, 232, 255))
+    return img
+
+
+def w_crown():
+    img, d = canvas(72, 42)
+    gold, light = (255, 196, 44, 255), (255, 232, 134, 255)
+    poly(d, [(7, 36), (3, 12), (18, 22), (24, 6), (36, 1.5), (48, 6), (54, 22), (69, 12), (65, 36)] if 0 else
+         [(7, 36), (3, 11), (19, 23), (36, 3), (53, 23), (69, 11), (65, 36)], gold, 2.4)
+    poly(d, [(10, 32), (7, 17), (19, 27), (28, 17), (24, 32)], light, 0)
+    line(d, [(8, 36), (64, 36)], 6, (226, 150, 20, 255)); line(d, [(8, 35), (64, 35)], 3, gold)
+    for x, y in ((3.6, 10), (36, 4), (68.4, 10)):
+        ell(d, x, y, 3.2, 3.2, fill=GEM, outline=LINE, width=1)
+    for x, c in ((20, (88, 200, 255, 255)), (36, GEM), (52, (88, 200, 255, 255))):
+        ell(d, x, 29, 3.8, 4.2, fill=c, outline=LINE, width=1)
+    return img
+
+
+def nug_look(look):
+    """The nugget has no dresses, but it has the ears, the flower and the bags."""
+    img, d = canvas(136, 130)                                          # 14 taller than the nugget
+    if look in ("SATIN", "MINT"):
+        fluffy_ears(d, 38, 100, 9, 28)
+    if look == "MINT":
+        handbag(d, 122, 104, "MINT")
+        for s in (-1, 1):
+            poly(d, [(68, 112), (68 + 12 * s, 105), (68 + 12 * s, 119)], CLOTH["MINT"][0], 1.8)
+        ell(d, 68, 112, 4, 4, fill=CLOTH["MINT"][1], outline=LINE, width=1.4)
+    elif look == "SATIN":
+        chain = [(28, 62), (18, 84), (15, 96)]
+        line(d, chain, 3, (120, 80, 30, 255)); line(d, chain, 1.4, (255, 226, 130, 255)); handbag(d, 15, 104, "SATIN")
+    elif look == "FLORAL":
+        chain = [(28, 62), (18, 84), (15, 96)]
+        line(d, chain, 3, (120, 80, 30, 255)); line(d, chain, 1.4, (255, 226, 130, 255)); handbag(d, 15, 104, "SATIN")
+        scarf = [(24 + 88 * k / 12, 102 + 10 * math.sin(math.pi * k / 12)) for k in range(13)]
+        line(d, scarf, 13, LINE); line(d, scarf, 10, CLOTH["FLORAL"][0])
+        for k, (x, y) in enumerate(scarf[1::2]):
+            ell(d, x, y, 3.2, 3, fill=((240, 122, 104, 255), (255, 240, 236, 255))[k % 2]); ell(d, x, y, 1.2, 1.1, fill=(200, 72, 72, 255))
+    elif look in ("BROCADE", "AODAI"):
+        flower = (226, 128, 146, 255) if look == "BROCADE" else (240, 140, 118, 255)
+        scarf = [(24 + 88 * k / 12, 102 + 10 * math.sin(math.pi * k / 12)) for k in range(13)]
+        line(d, scarf, 13, LINE); line(d, scarf, 10, CLOTH[look][0])
+        for x, y in scarf[1::2]:
+            petals(d, x, y, 4, flower, (255, 214, 120, 255), (170, 80, 96, 255))
+        if look == "AODAI":
+            petals(d, 104, 34, 10, (240, 160, 140, 255), (255, 220, 120, 255), (180, 86, 80, 255))
+        else:
+            chain = [(28, 62), (18, 84), (15, 96)]
+            line(d, chain, 3, (120, 80, 30, 255)); line(d, chain, 1.4, (255, 226, 130, 255)); handbag(d, 15, 104, "SATIN")
+    elif look == "HANFU":
+        petals(d, 68, 18, 9, (236, 240, 236, 255), (255, 214, 120, 255), (150, 160, 160, 255))
+        for s in (-1, 1):
+            petals(d, 68 + 30 * s, 27, 7, (240, 130, 148, 255), (255, 220, 120, 255), (190, 70, 96, 255))
+            for k, h in ((32, 26), (38, 32), (44, 24)):
+                line(d, [(68 + k * s, 32), (68 + k * s, 32 + h)], 1.6, (232, 228, 244, 255)); ell(d, 68 + k * s, 33 + h, 2.2, 2.6, fill=JEWEL)
+        x, y = 122, 82
+        line(d, [(x, y), (x - 1, y + 20)], 3, (196, 160, 100, 255))
+        for rr, c in ((7.6, LINE), (6.2, (242, 246, 238, 255))):
+            for k in range(6):
+                a = k * math.pi / 3
+                ell(d, min(x + 6 * math.cos(a), 135 - rr), y + 6 * math.sin(a), rr, rr, fill=c)
+        petals(d, x - 1, y, 6, (240, 130, 148, 255), (255, 220, 120, 255), (190, 70, 96, 255))
+    elif look == "SHANGHAI":                                           # a thick fur scarf
+        scarf = [(16 + 104 * k / 12, 90 + 20 * math.sin(math.pi * k / 12)) for k in range(13)]
+        line(d, scarf, 21, FUR_SHADE); line(d, scarf, 18, WHITE_FUR)
+        for k, (x, y) in enumerate(scarf[1:-1]):
+            line(d, [(x - 3, y - 5 + k % 3 * 3), (x + 1, y + k % 3 * 3)], 1.5, FUR_SHADE)
+        petals(d, 100, 34, 8, (232, 60, 84, 255), (255, 214, 120, 255), (150, 24, 50, 255))
+    elif look == "LACE":
+        for s in (-1, 1):
+            edge = [(68, 16), (68 + 46 * s, 12), (68 + 60 * s, 60), (68 + 62 * s, 122)]
+            curve(d, edge, 13, 11, (190, 184, 210, 255)); curve(d, edge, 10, 8, (244, 242, 250, 255))
+            for x, y in ((0, 17), (22, 20), (40, 34), (50, 54), (56, 76), (59, 98)):
+                petals(d, 68 + x * s, y, 5, (255, 255, 255, 255), (222, 214, 238, 255), (182, 174, 206, 255))
+    elif look == "BEACH":
+        line(d, [(40, 34), (98, 34)], 2.6, (24, 20, 32, 255))
+        for x in (56, 82):
+            d.rounded_rectangle([(x - 12) * S, 25 * S, (x + 12) * S, 40 * S], radius=5 * S, fill=(30, 24, 36, 255), outline=(120, 104, 140, 255), width=int(S))
+            line(d, [(x - 6, 36), (x - 2, 28)], 2.4, (104, 94, 130, 255))
+        petals(d, 30, 38, 13, (255, 104, 146, 255), (255, 214, 90, 255), (196, 40, 92, 255), 6)
+    return img
+
+
+def p_badge():
+    img, d = canvas(92, 90)
+    star = lambda k: [((46 + k * (1 if i % 2 == 0 else .6) * math.sin(i * math.pi / 5)) * S, (48 - k * (1 if i % 2 == 0 else .6) * math.cos(i * math.pi / 5)) * S) for i in range(10)]
+    for k, w, c in ((36, 14, (150, 84, 20, 255)), (36, 9, (255, 196, 56, 255)), (28, 8, (255, 222, 116, 255))):      # round corners
+        p = star(k); d.polygon(p, fill=c); line(d, [(x / S, y / S) for x, y in p + p[:1]], w, c)
+    curve(d, [(30, 30), (36, 22), (42, 17)], 3, 1.4, (255, 248, 214, 255))
+    return img
+
+
+def p_gift():
+    img, d = canvas(48, 50)
+    d.rounded_rectangle([5 * S, 22 * S, 43 * S, 47 * S], radius=3 * S, fill=(255, 122, 170, 255), outline=LINE, width=int(2 * S))
+    d.rounded_rectangle([2 * S, 15 * S, 46 * S, 25 * S], radius=3 * S, fill=(255, 150, 190, 255), outline=LINE, width=int(2 * S))
+    d.rectangle([20 * S, 16 * S, 28 * S, 46 * S], fill=(255, 214, 96, 255))
+    for s in (-1, 1):
+        ell(d, 24 + 8 * s, 9, 7.5, 5.5, fill=(255, 214, 96, 255), outline=LINE, width=1.8); ell(d, 24 + 8 * s, 9, 3, 1.8, fill=(214, 150, 40, 255))
+    ell(d, 24, 13, 4, 3.6, fill=(255, 230, 140, 255), outline=LINE, width=1.4)
+    return img
+
+
+TRIM = {}
+LOOKS = ("SATIN", "MINT", "FLORAL", "BEACH", "BROCADE", "AODAI", "HANFU", "SHANGHAI", "LACE")
+OUTFITS = [("SANTA", w_santa), ("EARS", w_ears), ("SHADES", w_shades), ("FLOWERS", w_flowers), ("PHONES", w_phones),
+           ("NONLA", w_nonla), ("WIZARD", w_wizard), ("WINGS", w_wings), ("CROWN", w_crown)] + [("N_" + n, lambda n=n: nug_look(n)) for n in LOOKS]
+
+
 FACES = [("HAPPY", g_happy), ("BLINK", g_blink), ("HUNGRY", g_hungry), ("SULKY", g_sulky), ("SLEEPY", g_sleepy),
          ("ASLEEP", g_asleep), ("EAT", g_eat), ("CHEW", g_chew), ("LOVE", g_love), ("PLAY", g_play)]
 art = [("FACE_" + n, shrink(sticker(f()))) for n, f in FACES]
 art += [("NUG_" + n, shrink(f())) for n, f in (
     ("HAPPY", f_happy), ("BLINK", f_blink), ("HUNGRY", f_hungry), ("SULKY", f_sulky), ("SLEEPY", f_sleepy),
     ("ASLEEP", f_asleep), ("EAT", f_eat), ("CHEW", f_chew), ("LOVE", f_love), ("PLAY", f_play))]    # same order as FACES
+worn = [("W_" + n, shrink(f())) for n, f in OUTFITS]
+for i, (n, im) in enumerate(worn):                                     # no empty edges
+    if n.startswith("W_N_"):
+        box = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+        TRIM[n[4:]] = box[0], box[1] - 14
+        worn[i] = n, im.crop(box)
+art += worn + [("GIFT", shrink(p_gift())), ("BADGE", shrink(p_badge()))]
 art += [("HEART", shrink(heart_shape(22, (255, 70, 100, 255), (120, 10, 40, 255)))),
         ("HEART_EMPTY", shrink(heart_shape(22, (70, 24, 48, 255), (140, 70, 100, 255)))),
         ("BOWL", shrink(p_bowl())), ("Z", shrink(p_z())), ("MUSIC", shrink(p_note())), ("STAR", shrink(p_star())), ("PACIFIER", shrink(p_pacifier())), ("CHIBI", shrink(p_chibi())), ("BOLT", shrink(p_bolt())),
@@ -697,6 +1158,55 @@ def palette(im):
     return [(raw[3 * i] >> 3) << 11 | (raw[3 * i + 1] >> 2) << 5 | raw[3 * i + 2] >> 3 for i in range(max(at) + 1)], at
 
 
+def pack_looks():
+    """Her dresses: ten poses each, too big to store as they are. Every row on its own, so the screen can be
+    drawn without room for a whole picture; rows that are the same are kept once.
+    A row is runs: 2 bits what, 6 bits how many (less one). 0 nothing, 1 one colour, 2 colours, 3 colours then alphas."""
+    text, table, total = [], [], 0
+    for l in LOOKS:
+        pics = [shrink(sticker(dressed(l, f))) for _, f in FACES]
+        w, h = pics[0].size
+        all_ = Image.new("RGBA", (w, h * len(pics)))
+        for i, im in enumerate(pics):
+            all_.paste(im, (0, i * h))
+        colors, at = palette(all_)
+        alpha = [(a + 8) // 17 for a in all_.getchannel("A").tobytes()]
+        pool, seen, rows = bytearray(), {}, []
+        for y in range(h * len(pics)):
+            c, a, out, x = at[y * w:y * w + w], alpha[y * w:y * w + w], bytearray(), 0
+            kind = lambda x: 0 if a[x] == 0 else 2 if a[x] == 15 else 3
+            same = lambda x: next((k for k in range(1, min(64, w - x)) if not (a[x + k] == 15 and c[x + k] == c[x])), min(64, w - x))
+            while x < w:
+                k, n = kind(x), 1
+                if k == 2 and same(x) >= 3:
+                    n = same(x); out += bytes([64 | n - 1, c[x]])
+                else:
+                    while x + n < w and n < 64 and kind(x + n) == k and not (k == 2 and same(x + n) >= 3):
+                        n += 1
+                    out.append(k << 6 | n - 1)
+                    if k: out += bytes(c[x:x + n])
+                    if k == 3:
+                        v = a[x:x + n] + [0]
+                        out += bytes(v[i] | v[i + 1] << 4 for i in range(0, n, 2))
+                x += n
+            out = bytes(out)
+            if out not in seen:
+                seen[out] = len(pool); pool += out
+            rows.append(seen[out])
+        assert len(pool) < 65536 and (w, h) == (GW, GH), l
+        total += len(pool) + 2 * len(rows)
+        low = l.lower()
+        text.append(f"static const uint16_t {low}_p[] = {{{','.join(map(str, colors))}}};\nstatic const uint16_t {low}_r[] = {{{','.join(map(str, rows))}}};\nstatic const uint8_t {low}_d[] = {{{','.join(map(str, pool))}}};")
+        table.append(f"    {{{low}_p, {low}_r, {low}_d}},")
+    out = HERE / "display"
+    (out / "looks.h").write_text("/* Generated by gen_art.py */\n#ifndef LOOKS_H\n#define LOOKS_H\n#include <stdint.h>\n"
+        f"#define LOOK_W {GW}\n#define LOOK_H {GH}\nenum {{ " + ", ".join("LOOK_" + l for l in LOOKS) + ", LOOKS };\nenum { " + ", ".join(f"ON_NUG_{l}_X = {x}, ON_NUG_{l}_Y = {y}" for l, (x, y) in TRIM.items()) + " };\n"
+        "typedef struct { const uint16_t *palette, *row; const uint8_t *data; } look_t;    /* row: LOOK_H for each pose, in the order of ART_FACE_ */\nextern const look_t looks[LOOKS];\n#endif\n")
+    (out / "looks.c").write_text('/* Generated by gen_art.py */\n#include "looks.h"\n' + "\n".join(text) + "\nconst look_t looks[LOOKS] = {\n" + "\n".join(table) + "\n};\n")
+    print("looks:", total, "bytes")
+
+
+pack_looks()
 defs, table, enum = [], [], []
 for name, im in art:
     px = [im.getpixel((x, y)) for y in range(im.height) for x in range(im.width)]
@@ -731,4 +1241,4 @@ pics = dict(art)
 sheet.paste(pics["NOTE_1"], (5, 312), pics["NOTE_1"]); sheet.paste(pics["NOTE_2"], (320, 312), pics["NOTE_2"])
 p_chibi().save(HERE / "chibi.png")
 sheet.save(HERE / "art_preview.png")
-print("art bytes:", sum(i.width * i.height // 2 for _, i in art) + sum(i.width * i.height + 512 for n, i in art if n.startswith(("FACE", "NUG", "CHIBI"))))
+print("art bytes:", sum(i.width * i.height // 2 for _, i in art) + sum(i.width * i.height + 512 for n, i in art if n.startswith(("FACE", "NUG", "CHIBI", "W_"))))

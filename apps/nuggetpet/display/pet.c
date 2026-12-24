@@ -102,7 +102,7 @@ int pet_take_note(pet_t *p) {
 }
 
 bool life_valid(const life_t *l) {
-    return l->sick <= 1 && l->dead <= 1 && l->empty <= LIFE_EMPTY && l->ill <= LIFE_ILL && l->spare == 0;
+    return l->sick <= 1 && l->dead <= 1 && l->empty <= LIFE_EMPTY && l->ill <= LIFE_ILL && l->wear < OUTFITS;
 }
 
 static void fall_ill(life_t *l) { l->sick = 1; l->empty = l->ill = 0; l->cared = 0; }
@@ -154,6 +154,17 @@ bool grow_day(grow_t *g, uint16_t day) {
     g->last = day;
     if (g->days < 9999u) g->days++;
     return true;
+}
+
+int outfit_level(int outfit) {                   /* none at 5 and 15: it grows up then */
+    static const uint8_t at[OUTFITS] = { 1, 2, 3, 4, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40 };
+    return outfit >= 0 && outfit < OUTFITS ? at[outfit] : LEVEL_MOST + 1;
+}
+
+int outfit_new(int before, int now) {
+    for (int i = OUTFITS - 1; i > OUTFIT_NONE; i--)
+        if (outfit_level(i) > before && outfit_level(i) <= now) return i;
+    return OUTFIT_NONE;
 }
 
 int level_now(const level_t *l) {

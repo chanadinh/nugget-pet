@@ -27,6 +27,15 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
 
+## New in version 0.8
+
+![Eighteen outfits, from a Santa hat at level 2 to a gold crown at level 40](../apps/nuggetpet/pictures/outfits.png)
+
+- **18 outfits to unlock** with levels, for both characters. Choose one under **Settings > Outfit**; the ones still locked are dark shapes.
+- **Levels arrive with a show.** A star drops in with the new number, and when there's something new to wear, a present falls down, shakes and bursts open.
+
+![A star with the new level, a present, and the pet in a new outfit](../apps/nuggetpet/pictures/level_up.gif)
+
 ## New in version 0.7
 
 ![It turns into light, flickers between two shapes, and bursts into a bigger one with rings, hearts and confetti](../apps/nuggetpet/pictures/evolution.gif)

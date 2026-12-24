@@ -38,11 +38,17 @@ mood_t pet_mood(const pet_t *p);
 bool pet_shake(pet_t *p);                        /* a bit of fun; true when that woke it up */
 void pet_talk(pet_t *p, bool again);             /* `again`: so soon after the last time that it earns little */
 /* Living and dying. Only time spent switched on and awake counts towards dying. */
+/* Clothes, in the order they unlock. */
+typedef enum { OUTFIT_NONE, OUTFIT_SANTA, OUTFIT_EARS, OUTFIT_SATIN, OUTFIT_SHADES, OUTFIT_BROCADE, OUTFIT_MINT, OUTFIT_FLOWERS,
+               OUTFIT_FLORAL, OUTFIT_PHONES, OUTFIT_AODAI, OUTFIT_NONLA, OUTFIT_BEACH, OUTFIT_HANFU, OUTFIT_WIZARD, OUTFIT_SHANGHAI,
+               OUTFIT_WINGS, OUTFIT_LACE, OUTFIT_CROWN, OUTFITS } outfit_t;
+int outfit_level(int outfit);                    /* the level it needs */
+int outfit_new(int before, int now);             /* the last one that came with these levels, or OUTFIT_NONE */
 typedef struct {
     uint32_t born;               /* seconds since 2000; 0 while the clock was not known */
     uint16_t empty, ill;         /* minutes without care and with no food or fun left; minutes being sick */
     uint8_t  sick, dead, cared;  /* cared: how often since it got sick */
-    uint8_t  spare;
+    uint8_t  wear;               /* an outfit_t; a new pet starts without */
 } life_t;
 #define LIFE_EMPTY (24u * 60u)   /* then it gets sick */
 #define LIFE_ILL   (24u * 60u)   /* then it dies */

@@ -135,6 +135,28 @@ static void test_a_pet_from_before_levels_keeps_its_age(void) {
     ASSERT_EQ(level_now(&l), LEVEL_GROWN);
 }
 
+static void test_every_outfit_comes_once(void) {
+    int got[OUTFITS] = { 0 };
+    for (int l = 2; l <= LEVEL_MOST; l++) got[outfit_new(l - 1, l)]++;
+    for (int i = OUTFIT_NONE + 1; i < OUTFITS; i++) {
+        ASSERT_EQ(got[i], 1);
+        ASSERT_TRUE(outfit_level(i) > outfit_level(i - 1));
+        ASSERT_TRUE(outfit_level(i) != LEVEL_CHILD && outfit_level(i) != LEVEL_GROWN);    /* it evolves then */
+    }
+    ASSERT_EQ(outfit_new(1, LEVEL_MOST), OUTFIT_CROWN);          /* several at once: the last one */
+}
+
+static void test_a_new_pet_has_no_outfit(void) {
+    pet_t p;
+    pet_new(&p);
+    life_t l = { .wear = OUTFIT_CROWN };
+    ASSERT_TRUE(life_valid(&l));
+    life_again(&l, &p, 0);
+    ASSERT_EQ(l.wear, OUTFIT_NONE);
+    l.wear = OUTFITS;
+    ASSERT_TRUE(!life_valid(&l));
+}
+
 int main(void) {
     test_needs_run_down_over_hours();
     test_left_alone_it_gets_sick_then_dies();
@@ -146,5 +168,7 @@ int main(void) {
     test_levels_have_a_daily_limit();
     test_it_grows_up_with_its_level();
     test_a_pet_from_before_levels_keeps_its_age();
+    test_every_outfit_comes_once();
+    test_a_new_pet_has_no_outfit();
     TEST_RETURN();
 }

@@ -52,6 +52,29 @@ It remembers everything when switched off.
 
 The numbers are in `display/pet.h` (`LEVEL_…`, `EARN_…`). To see it evolve without growing, send `E` to the display chip's USB port from any serial terminal.
 
+### Outfits
+
+Levels unlock things to wear. Open **Settings > Outfit** and use yellow and blue to look through them; what you see is what it wears. Locked ones are dark shapes with the level they need.
+
+| Level | Outfit | Level | Outfit |
+|---|---|---|---|
+| 2 | Santa hat | 16 | Lilac áo dài |
+| 3 | Pink ears | 18 | Nón lá |
+| 4 | Satin dress | 20 | Beach day |
+| 6 | Sunglasses | 22 | Hanfu |
+| 7 | Blossom dress | 25 | Wizard hat |
+| 8 | Mint dress | 28 | White fur coat |
+| 10 | Flower crown | 32 | Angel wings |
+| 12 | Floral dress | 36 | Lace veil |
+| 14 | Headphones | 40 | Gold crown |
+
+- The princess changes into the dresses. The gold nugget gets something that matches, such as the ears, a bag or a scarf.
+- A new outfit is put on right away. Press any button to skip the show.
+- A pet that already has a higher level has all the outfits up to it.
+- A new pet after a star starts without any.
+
+The levels are in `display/pet.c` (`outfit_level`), the drawings in `gen_art.py`. To see the show without changing anything, send `U` to the display chip's USB port from any serial terminal; each time brings the next outfit.
+
 ### Getting sick, dying and starting again
 
 - **Sick:** after 24 hours without care while food or fun is at its lowest. That's about 29 hours for a pet that was full.
