@@ -1,6 +1,6 @@
 # Installing Nugget pet
 
-> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks, and setting the clock or the city from a phone. Back your board up first.
+> **Tested on our own FREE-WILi OG.** What runs there is the gift version: nearly the same code, plus its private voice, so not this exact file. Not yet tried for real: the learned battery run, switching off when empty, the secret sentence, songs without Wi-Fi, switching between several Wi-Fi networks, and setting the clock or the city from a phone. Back your board up first.
 
 For the **FREE-WILi OG** only. This replaces the firmware the board came with.
 

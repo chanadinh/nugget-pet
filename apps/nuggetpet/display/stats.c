@@ -93,12 +93,12 @@ void stats_draw(const stats_t *s, const stats_pen_t *with, int page, bool everyt
     } else if (page == 1) {
         of(v, sizeof v, s->flash_kb, 16384u);
         row(0, en ? "Screen storage" : "Flash màn hình", v, (int)(s->flash_kb / 164u), -1);
-        if (m) of(v, sizeof v, two(m + 8), 16384u); else strcpy(v, "...");
-        row(1, en ? "Main storage" : "Flash chính", v, m ? (int)(two(m + 8) / 164u) : 0, -1);
+        if (m) of(v, sizeof v, two(m + 7), 16384u); else strcpy(v, "...");
+        row(1, en ? "Main storage" : "Flash chính", v, m ? (int)(two(m + 7) / 164u) : 0, -1);
         of(v, sizeof v, s->ram_kb, 264u);
         row(2, en ? "Screen RAM" : "RAM màn hình", v, (int)(s->ram_kb * 100u / 264u), STATS_ACCENT);
-        if (m) of(v, sizeof v, two(m + 6), 264u); else strcpy(v, "...");
-        row(3, en ? "Main RAM" : "RAM chính", v, m ? (int)(two(m + 6) * 100u / 264u) : 0, STATS_ACCENT);
+        if (m) of(v, sizeof v, two(m + 5), 264u); else strcpy(v, "...");
+        row(3, en ? "Main RAM" : "RAM chính", v, m ? (int)(two(m + 5) * 100u / 264u) : 0, STATS_ACCENT);
         snprintf(v, sizeof v, "%d / %d", s->recordings, s->recording_slots);
         row(4, en ? "Recordings" : "Ghi âm", v, s->recording_slots ? s->recordings * 100 / s->recording_slots : 0, -1);
     } else if (page == 3) {
@@ -126,11 +126,9 @@ void stats_draw(const stats_t *s, const stats_pen_t *with, int page, bool everyt
         else if (m) snprintf(v, sizeof v, "%u%%", m[3]); else strcpy(v, "...");
         row(2, en ? "Radio music" : "Nhạc radio", v, m && m[3] != 255u ? m[3] : 0, STATS_ACCENT);
         if (!m) strcpy(v, "...");
-        else if (!(m[10] & 1u)) strcpy(v, en ? "off" : "tắt");
-        else snprintf(v, sizeof v, en ? "%u%%  %u phones" : "%u%%  %u máy", m[4], m[11]);
-        if (m && (m[10] & 1u) && en && m[11] == 1u) snprintf(v, sizeof v, "%u%%  1 phone", m[4]);
-        row(3, "Wi-Fi", v, m && (m[10] & 1u) ? m[4] : 0, STATS_ACCENT);
-        if (m) snprintf(v, sizeof v, "%u%%", m[5]); else strcpy(v, "...");
-        row(4, en ? "Weather radio" : "Thời tiết", v, m ? m[5] : 0, STATS_ACCENT);
+        else if (!(m[9] & 1u)) strcpy(v, en ? "off" : "tắt");
+        else snprintf(v, sizeof v, en ? "%u%%  %u phones" : "%u%%  %u máy", m[4], m[10]);
+        if (m && (m[9] & 1u) && en && m[10] == 1u) snprintf(v, sizeof v, "%u%%  1 phone", m[4]);
+        row(3, "Wi-Fi", v, m && (m[9] & 1u) ? m[4] : 0, STATS_ACCENT);
     }
 }

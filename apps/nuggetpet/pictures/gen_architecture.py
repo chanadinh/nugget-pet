@@ -46,12 +46,10 @@ text(760, 104, "FREE-WILi OG BOARD", 15, SOFT, True)
 
 box(40, 124, 230, 122, BLUE, "Phone", ["Page in the browser,", "no app needed"])
 box(40, 290, 230, 122, BLUE, "Radio station", ["MP3 stream and", "song names"])
-box(40, 620, 230, 122, GREEN, "Thermometer", ["Optional, outdoors.", "Not tried for real yet"])
 
 box(390, 124, 250, 288, PINK, "ESP32-C6", ["Its own Wi-Fi network", "Web page and controls", "Joins your Wi-Fi for radio", "Fetches the MP3 stream", "Reads the song names", "Stores Wi-Fi passwords"], "MicroPython: main.py")
 
 box(760, 124, 250, 288, GOLD, "Main RP2040", ["Decodes MP3 (Helix)", "Keeps 48 KB of music ready", "Keeps unread notes", "Passes messages on", "Installs the display program", "Starts the module"], "C, 200 MHz: main/")
-box(760, 620, 250, 122, GREEN, "2 × CC1101 radios", ["Listen only,", "never transmit"])
 
 box(1130, 124, 230, 288, GOLD, "Display RP2040", ["The pet and its moods", "Every screen", "Plays the sound", "Game Boy player", "Alarm and recorder", "Saves everything"], "C, 200 MHz: display/")
 box(1130, 494, 230, 248, PINK, "What you touch", ["Screen, 320 × 240", "Five buttons", "Seven lights", "Speaker, microphone", "Tilt sensor, clock", "Battery charger"])
@@ -66,9 +64,6 @@ text(700, 246, "460800", 15, SOFT, anchor="middle")
 arrow(1022, 268, 1118, 268, GOLD, True)
 text(1070, 224, "serial", 15, SOFT, anchor="middle")
 text(1070, 246, "12.5 M", 15, SOFT, anchor="middle")
-arrow(282, 681, 748, 681, GREEN)
-text(515, 668, "433.92 MHz", 15, SOFT, anchor="middle")
-arrow(900, 608, 900, 424, GREEN)
 arrow(1245, 424, 1245, 482, PINK, True)
 
 out.append(f'<rect x="40" y="456" width="780" height="118" rx="16" fill="none" stroke="{SOFT}" stroke-width="2" stroke-dasharray="7 7"/>')
@@ -76,7 +71,7 @@ text(60, 488, "The path of a song", 18, INK, True)
 text(60, 518, "station  →  MP3 blocks with checksums  →  decoded on the main chip  →  44.1 kHz sound  →  speaker", 16)
 text(60, 548, "The pet's mouth follows the loudness of the part being played right now.", 16, SOFT)
 
-save("architecture.svg", 800, "Phone, radio station and thermometer connect through the Wi-Fi module and radios to the two processors")
+save("architecture.svg", 800, "Phone and radio station connect through the Wi-Fi module to the two processors")
 
 def hardware():
     """The chips and the pins between them. From docs/hardware/pinmap.md."""
@@ -106,8 +101,8 @@ def hardware():
     cpu(800, "Display", "own USB serial port")
     rows = [("ESP32-C6 module", "Wi-Fi, 2.4 GHz only", PINK, "UART1", "TX 8, RX 9", True),
             ("iCE40 FPGA", "routes the connector", PINK, "control", "23, 24, 29", True),
-            ("CC1101 radio 0", "sub-GHz, listen only", GREEN, "SPI + signal", "4, 6, 7, CS 5, 20", True),
-            ("CC1101 radio 1", "sub-GHz, listen only", GREEN, "SPI + signal", "4, 6, 7, CS 18, 21", True)]
+            ("CC1101 radio 0", "sub-GHz, not used", GREEN, "SPI + signal", "4, 6, 7, CS 5, 20", True),
+            ("CC1101 radio 1", "sub-GHz, not used", GREEN, "SPI + signal", "4, 6, 7, CS 18, 21", True)]
     for i, (n, w, c, b, p, both) in enumerate(rows):
         y = 140 + i * 100
         chip(40, y, 210, n, w, c)

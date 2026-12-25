@@ -19,7 +19,7 @@ typedef struct {            /* everything that is remembered when switched off *
     uint8_t nugget : 1;          /* which character is on screen */
     uint8_t english : 1;
     uint8_t light : 3;           /* colour of the lights, an index in LIGHTS (note_link.h); 0 follows the mood */
-    uint8_t headphones : 1;      /* the radio plays on a sound board on the Orca connector */
+    uint8_t old : 1;             /* was a setting until 0.10; a saved pet may still have it */
     uint8_t spare : 1;
 } pet_t;
 

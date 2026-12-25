@@ -24,13 +24,13 @@ set_source_files_properties(display/game.c display/minigb_apu.c PROPERTIES COMPI
 # stdio off UART0, linked at the bootloader's 0x10021000 app offset, and
 # UF2/bin/map outputs. Every display app must call this.
 fwog_display_app(nuggetpet_display
-    VERSION 010
+    VERSION 011
     DESCRIPTION "Nugget pet: a chibi princess or a gold nugget with moods, love notes, radio, a voice recorder and settings")
 
 # The MP3 decoder is not our code and has to be fast.
 file(GLOB HELIX ${CMAKE_CURRENT_LIST_DIR}/main/helix/*.c)
 set_source_files_properties(${HELIX} PROPERTIES COMPILE_OPTIONS "-O2;-w;-fwrapv;-DHELIX_M0")
-add_executable(nuggetpet_main main/main.c main/bottlenose.c main/notes.c main/starter.c main/starter_image.c main/radio.c main/acurite.c main/weather.c main/tuner.c main/songs.c main/jack.c main/meter.c main/load.c ${HELIX})
+add_executable(nuggetpet_main main/main.c main/bottlenose.c main/notes.c main/starter.c main/starter_image.c main/tuner.c main/songs.c main/meter.c main/load.c ${HELIX})
 target_include_directories(nuggetpet_main PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(nuggetpet_main fwog_main_bsp hardware_flash hardware_sync hardware_dma hardware_pio hardware_clocks)
 # The MP3 decoder needs 1.4 KB of stack in one function; the default is 2 KB in all.
@@ -40,7 +40,7 @@ target_compile_definitions(nuggetpet_main PRIVATE PICO_STACK_SIZE=0x1000)
 # generated source needs fwog_main_bsp's include path.
 fwog_embed_display_image(nuggetpet_main)
 fwog_main_app(nuggetpet_main
-    VERSION 010
+    VERSION 011
     DESCRIPTION "Nugget pet main app carrying the matching display firmware")
 
 # Recordings start at 4 MB in the display's flash, songs at 4 MB in main's.

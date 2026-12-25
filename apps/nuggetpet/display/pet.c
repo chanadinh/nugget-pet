@@ -144,7 +144,6 @@ void life_again(life_t *l, pet_t *p, uint32_t born) {
     p->nugget = was.nugget;
     p->english = was.english;
     p->light = was.light;
-    p->headphones = was.headphones;
     p->next_note = was.next_note;
     *l = (life_t){ .born = born };
 }

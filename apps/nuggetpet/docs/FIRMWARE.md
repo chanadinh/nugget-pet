@@ -27,7 +27,7 @@ So there is only ever **one file to install**, on the main processor. Never copy
 Neither RP2040 runs an operating system. Each has one loop that must never wait long.
 
 - **Display:** buttons, messages, motion every 20 ms, lights every 20 ms, the pet's rules once a second, then drawing whatever changed. Sound plays by DMA from a ring, so a slow drawing doesn't break it.
-- **Main:** messages from both sides, a slice of MP3 decoding, the thermometer listener. It also resets a watchdog timer. If the program ever hangs, the board restarts by itself after about 8 seconds.
+- **Main:** messages from both sides, and a slice of MP3 decoding. It also resets a watchdog timer. If the program ever hangs, the board restarts by itself after about 8 seconds.
 - **Module:** one MicroPython loop serves the web page, the live connection to the phone and the radio stream, with its own 15-second watchdog.
 
 ## Where everything is in flash

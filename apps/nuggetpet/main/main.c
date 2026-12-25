@@ -2,7 +2,6 @@
 #include "load.h"
 #include "fwog_main.h"
 #include "pico/stdlib.h"
-#include "weather.h"
 
 /* Every main app must kick the 8.3 s watchdog board_init() arms, and must
    declare that it does -- board_init() references the symbol this macro
@@ -38,8 +37,6 @@ int main(void) {
         bottlenose_poll();
         load_spent(LOAD_WIFI);
         const uint32_t now = to_ms_since_boot(get_absolute_time());
-        weather_poll(now);
-        load_spent(LOAD_WEATHER);
         if (!time_reached(announce_until) && now - said_at >= 500u) {
             said_at = now;
             DIAG("[nuggetpet_main] display: %s\n", fwog_display_result_text(d));

@@ -22,7 +22,7 @@ The microphone and speaker made a voice recorder possible, and then the talk-bac
 
 The board has a clock chip, a motion sensor and two radios. The clock brought the date and an alarm. The motion sensor brought sliding and dizziness.
 
-The radios were harder to put to use. We listened for anything at all, and heard nothing until someone held a car key next to the board and pressed it: ten clear signals. That proved the antenna worked, so we wrote a receiver for a garden thermometer. It's still waiting for a real one.
+The radios were harder to put to use. We listened for anything at all, and heard nothing until someone held a car key next to the board and pressed it: ten clear signals. That proved the antenna worked, so we wrote a receiver for a garden thermometer. No real one ever came, the weather arrived over Wi-Fi instead, and we took the receiver out on the way to 1.0.
 
 ## 5. Game Boy
 
@@ -63,6 +63,5 @@ The original was made for one person. This is the same firmware with one thing l
 
 ## Still open
 
-- A real thermometer
 - Hours-long radio listening
 - Installing the exact release file on a second board

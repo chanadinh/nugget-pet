@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 800" width="1400" height="800" role="img" aria-label="Phone, radio station and thermometer connect through the Wi-Fi module and radios to the two processors" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#fff4fa"/></marker></defs><rect width="1400" height="800" rx="24" fill="#2c1029"/><text x="40" y="54" font-size="30" fill="#fff4fa" text-anchor="start" font-weight="700">Nugget pet: how the parts fit together</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 800" width="1400" height="800" role="img" aria-label="Phone and radio station connect through the Wi-Fi module to the two processors" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#fff4fa"/></marker></defs><rect width="1400" height="800" rx="24" fill="#2c1029"/><text x="40" y="54" font-size="30" fill="#fff4fa" text-anchor="start" font-weight="700">Nugget pet: how the parts fit together</text>
 <text x="40" y="104" font-size="15" fill="#d9b8cf" text-anchor="start" font-weight="700">OUTSIDE</text>
 <text x="390" y="104" font-size="15" fill="#d9b8cf" text-anchor="start" font-weight="700">WI-FI MODULE</text>
 <text x="760" y="104" font-size="15" fill="#d9b8cf" text-anchor="start" font-weight="700">FREE-WILi OG BOARD</text>
@@ -10,10 +10,6 @@
 <text x="58" y="322" font-size="20" fill="#7cc4ff" text-anchor="start" font-weight="700">Radio station</text>
 <text x="58" y="354" font-size="16" fill="#fff4fa" text-anchor="start">MP3 stream and</text>
 <text x="58" y="381" font-size="16" fill="#fff4fa" text-anchor="start">song names</text>
-<rect x="40" y="620" width="230" height="122" rx="16" fill="#4a2247" stroke="#6fdc82" stroke-width="3"/>
-<text x="58" y="652" font-size="20" fill="#6fdc82" text-anchor="start" font-weight="700">Thermometer</text>
-<text x="58" y="684" font-size="16" fill="#fff4fa" text-anchor="start">Optional, outdoors.</text>
-<text x="58" y="711" font-size="16" fill="#fff4fa" text-anchor="start">Not tried for real yet</text>
 <rect x="390" y="124" width="250" height="288" rx="16" fill="#4a2247" stroke="#ff8fc0" stroke-width="3"/>
 <text x="408" y="156" font-size="20" fill="#ff8fc0" text-anchor="start" font-weight="700">ESP32-C6</text>
 <text x="408" y="180" font-size="15" fill="#d9b8cf" text-anchor="start">MicroPython: main.py</text>
@@ -32,10 +28,6 @@
 <text x="778" y="293" font-size="16" fill="#fff4fa" text-anchor="start">Passes messages on</text>
 <text x="778" y="320" font-size="16" fill="#fff4fa" text-anchor="start">Installs the display program</text>
 <text x="778" y="347" font-size="16" fill="#fff4fa" text-anchor="start">Starts the module</text>
-<rect x="760" y="620" width="250" height="122" rx="16" fill="#4a2247" stroke="#6fdc82" stroke-width="3"/>
-<text x="778" y="652" font-size="20" fill="#6fdc82" text-anchor="start" font-weight="700">2 × CC1101 radios</text>
-<text x="778" y="684" font-size="16" fill="#fff4fa" text-anchor="start">Listen only,</text>
-<text x="778" y="711" font-size="16" fill="#fff4fa" text-anchor="start">never transmit</text>
 <rect x="1130" y="124" width="230" height="288" rx="16" fill="#4a2247" stroke="#ffc83c" stroke-width="3"/>
 <text x="1148" y="156" font-size="20" fill="#ffc83c" text-anchor="start" font-weight="700">Display RP2040</text>
 <text x="1148" y="180" font-size="15" fill="#d9b8cf" text-anchor="start">C, 200 MHz: display/</text>
@@ -63,9 +55,6 @@
 <line x1="1022" y1="268" x2="1118" y2="268" stroke="#ffc83c" stroke-width="4" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="1070" y="224" font-size="15" fill="#d9b8cf" text-anchor="middle">serial</text>
 <text x="1070" y="246" font-size="15" fill="#d9b8cf" text-anchor="middle">12.5 M</text>
-<line x1="282" y1="681" x2="748" y2="681" stroke="#6fdc82" stroke-width="4" marker-end="url(#a)"/>
-<text x="515" y="668" font-size="15" fill="#d9b8cf" text-anchor="middle">433.92 MHz</text>
-<line x1="900" y1="608" x2="900" y2="424" stroke="#6fdc82" stroke-width="4" marker-end="url(#a)"/>
 <line x1="1245" y1="424" x2="1245" y2="482" stroke="#ff8fc0" stroke-width="4" marker-end="url(#a)" marker-start="url(#a)"/>
 <rect x="40" y="456" width="780" height="118" rx="16" fill="none" stroke="#d9b8cf" stroke-width="2" stroke-dasharray="7 7"/>
 <text x="60" y="488" font-size="18" fill="#fff4fa" text-anchor="start" font-weight="700">The path of a song</text>

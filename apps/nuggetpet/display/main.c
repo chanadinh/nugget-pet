@@ -95,11 +95,7 @@ static int16_t pcm[SAMPLE_RATE * 13u / 10u] __attribute__((aligned(8)));        
 
 /* While the alarm rings it has its own volume, even when she is muted. */
 static uint8_t ring_volume;
-static bool radio_aside(void);          /* it plays in the headphones */
-static uint8_t  beat;                    /* how loud it is there */
-static uint32_t beat_at;
-static unsigned loudness_now(uint32_t now) { return music_on() ? music_loudness() : beat_at && (int32_t)(now - beat_at) < 300 ? beat : 0; }
-static int volume_now(void) { return ring_volume ? ring_volume : pet.muted || music_on() || radio_aside() ? 0 : pet.volume; }
+static int volume_now(void) { return ring_volume ? ring_volume : pet.muted || music_on() ? 0 : pet.volume; }
 
 static void play(const note_t *notes, unsigned count) {
     if (!audio_ok || !volume_now()) return;
@@ -690,32 +686,21 @@ static void scene_text(int right, int y, const char *s, uint16_t fg) {
     }
 }
 
-/* Outside, from the thermometer: Celsius in Vietnamese, Fahrenheit in English. */
-static int outside_tenths;
-static uint8_t outside_humidity;
-static uint32_t outside_at;                 /* 0: nothing heard */
-/* The weather from the internet, when there is no thermometer. */
+/* The weather from the internet: Celsius in Vietnamese, Fahrenheit in English. */
 static int sky_tenths;
-static uint8_t sky_kind;                         /* SKY_* */
-static uint32_t sky_at;                     /* 0: nothing heard */
+static uint8_t sky_kind;                 /* SKY_* */
+static uint32_t sky_at;                  /* 0: nothing heard */
 
 static void draw_outside(void) {
     const uint32_t now = to_ms_since_boot(get_absolute_time());
-    const bool here = outside_at && (int32_t)(now - outside_at) <= 20000, net = sky_at && (int32_t)(now - sky_at) <= 200000;
-    if (!here && !net) return;
+    if (!sky_at || (int32_t)(now - sky_at) > 200000) return;
+    static const char *const words[2][7] = { { "Nắng", "Quang", "Mây", "Sương", "Mưa", "Tuyết", "Dông" },
+                                             { "Sunny", "Clear", "Cloudy", "Fog", "Rain", "Snow", "Storm" } };
     char s[16];
-    const int c = here ? outside_tenths : sky_tenths, t = pet.english ? c * 9 / 5 + 320 : c;
+    const int t = pet.english ? sky_tenths * 9 / 5 + 320 : sky_tenths;
     snprintf(s, sizeof s, "%d°%c", (t + (t < 0 ? -5 : 5)) / 10, pet.english ? 'F' : 'C');
     scene_text(250, 75, s, RGB(130, 215, 255));
-    if (!here) {
-        static const char *const words[2][7] = { { "Nắng", "Quang", "Mây", "Sương", "Mưa", "Tuyết", "Dông" },
-                                                 { "Sunny", "Clear", "Cloudy", "Fog", "Rain", "Snow", "Storm" } };
-        scene_text(250, 100, words[pet.english ? 1 : 0][sky_kind - 1u], RGB(130, 215, 255));
-        return;
-    }
-    if (outside_humidity > 100u) return;
-    snprintf(s, sizeof s, "%u%%", outside_humidity);
-    scene_text(250, 100, s, RGB(130, 215, 255));
+    scene_text(250, 100, words[pet.english ? 1 : 0][sky_kind - 1u], RGB(130, 215, 255));
 }
 
 static void draw_clock(void) {
@@ -905,12 +890,12 @@ static void draw_scene(uint32_t now) {
         break;
     }
     /* The radio is on: she sings along. The mouth opens when it is louder than it was on average. */
-    const bool sings = (music_on() || radio_aside()) && react == R_NONE && !pet.asleep && talk == TALK_OFF && screen == ON_PET;
+    const bool sings = music_on() && react == R_NONE && !pet.asleep && talk == TALK_OFF && screen == ON_PET;
     if (sings) {
         static float usual;
         static bool open;
         static uint32_t moved_at;
-        const float loud = (float)loudness_now(now);
+        const float loud = (float)music_loudness();
         usual += (loud - usual) * 0.06f;
         if (now - moved_at >= 110u && (loud > 3.0f && loud > usual * 0.95f) != open) { open = !open; moved_at = now; }
         if (open && now - moved_at > 520u) { open = false; moved_at = now; }        /* a breath in between */
@@ -1426,7 +1411,7 @@ static bool battery_low, battery_told;   /* time to ask for the charger, and don
 
 static void read_battery(void) {
     static battery_t b = { .percent = -1 };
-    const bool radio = music_on() || (beat_at && (int32_t)(to_ms_since_boot(get_absolute_time()) - beat_at) < 1000);
+    const bool radio = music_on();
     bq25896_telemetry_t t = {0};
     if (!charger_ok) charger_ok = bq25896_start_charging();
     const bool ok = charger_ok && bq25896_read_all(&t);
@@ -1483,8 +1468,6 @@ static void draw_pet_screen(void) {
 static uint8_t  tune_id, tune_what;      /* a press on its way to the main processor */
 static uint32_t tune_sent, tune_from;    /* tune_from 0: nothing is */
 static bool     radio_new;
-
-static bool radio_aside(void) { return pet.headphones && radio_does == RADIO_PLAYING; }
 
 static void radio_press(uint8_t what, uint32_t now) {
     if (tune_from) return;               /* one at a time */
@@ -1630,7 +1613,7 @@ enum { ROW_WHO, ROW_WEAR,
        ROW_PHOTO,
 #endif
        ROW_KNOWN,
-       ROW_RADIO, ROW_OUT, ROW_VOLUME, ROW_VOICE,
+       ROW_RADIO, ROW_VOLUME, ROW_VOICE,
        ROW_ALARM, ROW_STEPS, ROW_GAME, ROW_LIGHTS,
        ROW_LANGUAGE, ROW_STATS, ROW_OFF, ROWS };
 enum { GROUPS = 4 };
@@ -1665,7 +1648,6 @@ static uint16_t row_value(int row, char *v, size_t size) {
         else { snprintf(v, size, "%u / 10", pet.volume); return WHITE; }
         break;
     case ROW_RADIO: t = radio_does > 0 && radio_does != 99 ? (en ? "On" : "Đang bật") : ""; break;
-    case ROW_OUT:   t = pet.headphones ? (en ? "Headphones" : "Tai nghe") : en ? "Speaker" : "Loa"; break;
     case ROW_ALARM:
         if (alarm_set.on) { snprintf(v, size, "%02u:%02u", alarm_set.hour, alarm_set.min); return WHITE; }
         t = en ? "Off" : "Tắt";
@@ -1710,7 +1692,6 @@ static void draw_row(int row) {
 #endif
         [ROW_KNOWN]    = { { "Câu bí mật", "Secret phrase" }, ART_I_KNOWN },
         [ROW_RADIO]    = { { "Nghe đài", "Radio" }, ART_I_RADIO },
-        [ROW_OUT]      = { { "Đài phát ra", "Radio sound" }, ART_I_OUT },
         [ROW_VOLUME]   = { { "Âm lượng", "Volume" }, ART_I_VOLUME },
         [ROW_VOICE]    = { { "Ghi âm", "Voice recorder" }, ART_I_VOICE },
         [ROW_ALARM]    = { { "Báo thức", "Alarm" }, ART_I_ALARM },
@@ -1773,7 +1754,7 @@ static void draw_address(void) {
 static void draw_row_buttons(void) {
     int less = ART_L_GROUP, act = ART_L_OPEN;
     if (row_at == ROW_VOLUME) { less = ART_L_QUIET; act = ART_L_LOUD; }
-    else if (row_at == ROW_OUT || row_at == ROW_LIGHTS || row_at == ROW_WHO || row_at == ROW_LANGUAGE) act = ART_L_CHANGE;
+    else if (row_at == ROW_LIGHTS || row_at == ROW_WHO || row_at == ROW_LANGUAGE) act = ART_L_CHANGE;
     else if (row_at == ROW_OFF || (row_at == ROW_GAME && !game_ready())) act = -1;
     draw_buttons(less, ART_L_UP, act, ART_L_DOWN, ART_L_BACK);
 }
@@ -2327,8 +2308,7 @@ static void tell_state(void) {
     const uint8_t out[STATE_SIZE] = {
         MSG_STATE, remote_done, pet.full, pet.fun, pet.rest, pet.love,
         (uint8_t)((pet.asleep ? FLAG_ASLEEP : 0) | (game_ready() ? FLAG_GAME : 0) | (snooze_at ? FLAG_SNOOZE : 0) | (pet.nugget ? FLAG_NUGGET : 0) | (clock_ok ? 0 : FLAG_NO_CLOCK) | (life.sick ? FLAG_SICK : 0) | (life.dead ? FLAG_DEAD : 0)),
-        in_game ? SCREEN_GAME : (uint8_t)screen, alarm_set.on, alarm_set.hour, alarm_set.min, pet.light,
-        (uint8_t)((pet.muted ? 0 : pet.volume) | (pet.headphones ? 0x80 : 0)) };
+        in_game ? SCREEN_GAME : (uint8_t)screen, alarm_set.on, alarm_set.hour, alarm_set.min, pet.light };
     if (!state_due && now - told_at < 2000u && !memcmp(out, told, sizeof out)) return;
     state_due = false;
     told_at = now;
@@ -2350,10 +2330,6 @@ static bool from_main(const uint8_t *m, size_t length) {
             letter_waiting = true;
             DIAG("[note] %u arrived, %u bytes\n", id, letter_size);
         }
-    } else if (length == 5u && m[0] == MSG_WEATHER) {
-        outside_tenths = (int16_t)(m[1] | m[2] << 8);
-        outside_humidity = m[3];
-        outside_at = to_ms_since_boot(get_absolute_time()) | 1u;
     } else if (length == 4u && m[0] == MSG_SKY && m[3] >= SKY_CLEAR && m[3] <= SKY_STORM) {
         sky_tenths = (int16_t)(m[1] | m[2] << 8);
         sky_kind = m[3];
@@ -2365,9 +2341,6 @@ static bool from_main(const uint8_t *m, size_t length) {
     } else if (length >= 5u && m[0] == MSG_SONG) on_song(m, length);
     else if (length >= 8u && m[0] == MSG_MUSIC) {
         if (!in_game && screen != ON_ALARM && screen != ON_VOICE) music_data(m, length, pet.muted ? 0 : pet.volume);
-    } else if (length == 2u && m[0] == MSG_BEAT) {
-        beat = m[1];
-        beat_at = to_ms_since_boot(get_absolute_time()) | 1u;
     } else if (length == 6u && m[0] == MSG_REMOTE) on_remote(m);
     else if (length == 2u && m[0] == MSG_PAD) {
         phone_pad = m[1];
@@ -2436,9 +2409,9 @@ static void draw_leds(uint32_t now) {
         if ((int32_t)(now - status_new) < 3000) level = t % 400u < 200u ? 200u : 0u;         /* just changed: quick flashes */
         else level = 40u + (t < 1500u ? t : 3000u - t) * 120u / 1500u;             /* then it breathes */
     }
-    const bool dances = !grows && (music_on() || radio_aside()) && !pet.asleep && screen != ON_ALARM && screen != ON_NOTE && screen != ON_LETTER && react != R_HUG;
+    const bool dances = !grows && music_on() && !pet.asleep && screen != ON_ALARM && screen != ON_NOTE && screen != ON_LETTER && react != R_HUG;
     const bool beats = dances && !(light && (int32_t)(now - status_new) < 3000);      /* with the radio, in whatever colour it is */
-    if (beats) glow_step(loudness_now(now));
+    if (beats) glow_step(music_loudness());
     for (unsigned i = 0; i < FWOG_LED_COUNT; i++) {
         if (beats) level = glow_level(i);
         ws2812_set_color(i, (uint8_t)(c[0] * level / 200u), (uint8_t)(c[1] * level / 200u), (uint8_t)(c[2] * level / 200u));
@@ -3248,11 +3221,6 @@ int main(void) {
             if (!(pressed & GREEN)) break;
             switch (row_at) {
             case ROW_RADIO: screen = ON_RADIO;     radio_new = false; save_now = true; if (screen_ok) draw_radio_screen(); break;
-            case ROW_OUT:
-                pet.headphones = !pet.headphones;
-                state_due = save_now = true;
-                if (screen_ok) draw_row(ROW_OUT);
-                break;
             case ROW_ALARM: screen = ON_ALARM_SET; save_now = true; if (screen_ok) draw_alarm_set_screen(); break;
             case ROW_KNOWN: screen = ON_KNOWN;     save_now = true; known_tell = 0; if (audio_ok) i2s_audio_stop(); if (screen_ok) draw_known_screen(); break;
             case ROW_STEPS: screen = ON_STEPS;     save_now = true; if (screen_ok) draw_steps_screen(); break;

@@ -25,7 +25,7 @@ bool load_second(uint8_t *stats, bool module, unsigned phones, bool radio) {
     if (busy > most) most = busy;
     const uint32_t ram = ((uint32_t)&__bss_end__ - SRAM_BASE + mallinfo().uordblks + 2u * 4096u) / 1024u;   /* and the two stacks' banks */
     const uint32_t flash = ((uint32_t)&__flash_binary_end - XIP_BASE) / 1024u;
-    const uint8_t out[STATS_SIZE] = { MSG_STATS, busy, most, radio ? share[LOAD_RADIO] : 255u, share[LOAD_WIFI], share[LOAD_WEATHER],
+    const uint8_t out[STATS_SIZE] = { MSG_STATS, busy, most, radio ? share[LOAD_RADIO] : 255u, share[LOAD_WIFI],
                                       (uint8_t)ram, (uint8_t)(ram >> 8), (uint8_t)flash, (uint8_t)(flash >> 8), module, (uint8_t)phones };
     memcpy(stats, out, sizeof out);
     return true;

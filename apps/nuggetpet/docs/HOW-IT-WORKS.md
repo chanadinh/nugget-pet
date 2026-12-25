@@ -7,7 +7,7 @@
 | Processor | Program | Main files |
 |---|---|---|
 | Display RP2040 | the pet, screens, sound, games, alarm, recorder | `display/main.c`, `pet.c`, `music.c`, `game.c`, `rec.c`, `motion.c`, `learn.c`, `stats.c`, `who.c`, `glow.c` |
-| Main RP2040 | MP3 decoder, thermometer, and passing messages to and from the module | `main/bottlenose.c`, `tuner.c`, `songs.c`, `weather.c`, `notes.c`, `jack.c`, `meter.c` |
+| Main RP2040 | MP3 decoder, and passing messages to and from the module | `main/bottlenose.c`, `tuner.c`, `songs.c`, `notes.c`, `meter.c` |
 | ESP32-C6 | Wi-Fi, web page, radio stations | `module/gift/main.py`, `page.html` |
 
 The display program is carried inside the main one, which installs it over the link between them.
@@ -31,7 +31,7 @@ Measured on the board: 128 kbps stereo needs 38.3 frames a second and takes abou
 
 ## The pet
 
-`pet.c` is plain C with no hardware in it, so its rules can be run on a computer. The same goes for `alarm.c`, `motion.c` and `acurite.c`.
+`pet.c` is plain C with no hardware in it, so its rules can be run on a computer. The same goes for `alarm.c` and `motion.c`.
 
 Every picture and word is drawn by `gen_art.py` into 256-colour images in `art.c`. The nugget's sounds are made from tones in `nugget.c`. Voice clips, if you add any, are packed four to one by `gen_voice.py`.
 
@@ -50,10 +50,6 @@ Commands for the **main** processor's USB port, each followed by Enter:
 | `STATUS` | says whether the module, network and phones are there |
 | `RADIO 1` / `RADIO 0` / `RADIO` | plays / stops / describes the radio |
 | `SONGS`, `SONGS 1`, `SONGS 0` | lists / plays / stops the stored songs |
-| `WEATHER` | what the thermometer listener has heard |
-| `WEATHER 215 45` | shows a made-up 21.5 °C and 45% for 20 seconds |
-| `LEVELS`, `SWEEP <s>`, `HEAR <0 or 1> <hertz> <s>` | listen with the sub-GHz radios |
-| `TONE` | plays a test tone on the headphone pins |
 | `PROBE` | what's on the expansion connector |
 | `BRIDGE` | connects USB straight to the module |
 

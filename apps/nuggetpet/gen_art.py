@@ -295,86 +295,6 @@ def gem(d, x, y, r):
     ell(d, x - r * .5, y - r * .4, r * .22, r * .22, fill=(255, 220, 236, 255))
 
 
-def p_chibi():
-    img, d = canvas(150, 196)
-    # hair behind the head
-    ell(d, 76, 64, 46, 43, fill=HAIR)
-    ell(d, 108, 86, 13, 15, fill=HAIR)                                  # low bun
-    # legs and shoes
-    for x in (65, 87):
-        d.rectangle([(x - 5) * S, 168 * S, (x + 5) * S, 184 * S], fill=SKIN)
-        ell(d, x, 187, 9, 6, fill=DRESS_DARK, outline=LINE, width=2.2)
-    # skirt
-    skirt = [(59, 134), (48, 148), (38, 164), (33, 176)]
-    hem = [(33 + 86 * i / 24, 176 + 4 * abs(math.sin(i * math.pi / 4))) for i in range(25)]
-    poly(d, skirt + hem + [(119, 176), (114, 164), (104, 148), (93, 134)], DRESS)
-    for a, b in (((66, 138), (55, 174)), ((76, 138), (76, 176)), ((86, 138), (97, 174))):
-        line(d, [a, b], 2, DRESS_DARK)
-    for i in range(9):
-        ell(d, 40 + i * 9, 170, 1.7, 1.7, fill=(255, 255, 255, 255))
-    # neck, bodice, puffy sleeves
-    d.rectangle([69 * S, 96 * S, 83 * S, 114 * S], fill=SKIN)
-    poly(d, [(58, 110), (66, 107), (76, 111), (86, 107), (94, 110), (92, 136), (60, 136)], DRESS_LIGHT)
-    for y in (117, 123, 129):
-        ell(d, 76, y, 1.5, 1.5, fill=DRESS_DARK)
-    for x0, x1 in ((66, 67), (86, 85)):
-        line(d, [(x0, 112), (x1, 133)], 1.6, DRESS_DARK)
-    line(d, [(60, 136), (92, 136)], 4, DRESS_DARK)
-    # her right arm, up with the wand
-    line(d, [(33, 116), (24, 58)], 3.4, LINE); line(d, [(33, 116), (24, 58)], 2, SILVER)
-    line(d, [(56, 116), (43, 124), (35, 108)], 12.5, LINE); line(d, [(56, 116), (43, 124), (35, 108)], 8.5, GLOVE)
-    ell(d, 33, 104, 7.5, 7.5, fill=GLOVE, outline=LINE, width=2)
-    ell(d, 23, 47, 9, 12, outline=LINE, width=4.4); ell(d, 23, 47, 8.2, 11.2, outline=SILVER, width=2.6)
-    gem(d, 23, 47, 5); ell(d, 21, 33, 3, 3, fill=GEM)
-    # her left hand on her heart
-    line(d, [(95, 116), (103, 127), (85, 124)], 12.5, LINE); line(d, [(95, 116), (103, 127), (85, 124)], 8.5, GLOVE)
-    ell(d, 83, 122, 7, 6.5, fill=GLOVE, outline=LINE, width=2)
-    ell(d, 56, 112, 9, 8, fill=DRESS, outline=LINE, width=2.2); ell(d, 96, 112, 9, 8, fill=DRESS, outline=LINE, width=2.2)
-    for i in range(7):                                                   # pearls
-        a = math.radians(20 + i * 140 / 6)
-        ell(d, 76 - 10 * math.cos(a), 99 + 7 * math.sin(a), 1.8, 1.8, fill=(255, 255, 255, 255), outline=(214, 190, 204, 255), width=.5)
-    # face
-    ell(d, 76, 68, 37, 32, fill=SKIN, outline=LINE, width=2.2)
-    for x in (52, 100):
-        ell(d, x, 80, 8, 5, fill=(255, 168, 176, 255))
-    for x, s in ((60, -1), (92, 1)):                                     # closed, happy eyes
-        arc(d, x, 68, 8.5, 6.5, 12, 168, 3, HAIR)
-        line(d, [(x + 8 * s, 70), (x + 11.5 * s, 72.5)], 2, HAIR)
-        line(d, [(x + 5.5 * s, 73), (x + 8 * s, 76.5)], 2, HAIR)
-        arc(d, x, 58, 7, 3, 205, 335, 1.8, (90, 66, 76, 255))
-    arc(d, 76, 83, 7, 5, 15, 165, 2.8, (222, 82, 104, 255))
-    ell(d, 76, 77, 1.3, 1, fill=(240, 172, 160, 255))
-    # fringe and the loose strands
-    top = Image.new("L", img.size, 0)
-    t = ImageDraw.Draw(top)
-    ell(t, 76, 62, 46, 42, fill=255)
-    t.rectangle([0, 58 * S, 150 * S, 196 * S], fill=0)
-    gap = Image.new("L", img.size, 0)
-    ell(ImageDraw.Draw(gap), 80, 70, 31, 25, fill=255)
-    img.paste(HAIR, (0, 0), ImageChops.subtract(top, gap))
-    d = ImageDraw.Draw(img)
-    curve(d, [(70, 26), (52, 34), (50, 48), (46, 60)], 14, 4, HAIR)
-    curve(d, [(74, 28), (66, 40), (66, 50), (70, 60)], 11, 2, HAIR)
-    curve(d, [(78, 28), (80, 40), (80, 48), (84, 57)], 10, 2, HAIR)
-    curve(d, [(80, 26), (100, 34), (102, 48), (106, 62)], 15, 4, HAIR)
-    curve(d, [(40, 48), (28, 74), (44, 88), (33, 108)], 9, 2, HAIR)
-    curve(d, [(42, 60), (38, 80), (50, 92), (44, 104)], 5, 1.5, HAIR)
-    curve(d, [(111, 48), (122, 74), (104, 88), (114, 108)], 9, 2, HAIR)
-    curve(d, [(56, 32), (47, 40), (43, 50)], 3, 1, HAIR_LIGHT)
-    curve(d, [(98, 33), (107, 42), (110, 52)], 3, 1, HAIR_LIGHT)
-    # tiara
-    base = [(54 + 44 * i / 12, 27 - 7 * math.sin(math.pi * i / 12)) for i in range(13)]
-    for x, y, h in ((60, 24, 9), (68, 21, 13), (84, 21, 13), (92, 24, 9)):
-        line(d, [(x - 5, y), (x, y - h), (x + 5, y)], 4, LINE)
-    line(d, [(68, 20), (76, 3), (84, 20)], 4.4, LINE); line(d, base, 5.4, LINE)
-    for x, y, h in ((60, 24, 9), (68, 21, 13), (84, 21, 13), (92, 24, 9)):
-        line(d, [(x - 5, y), (x, y - h), (x + 5, y)], 2.2, SILVER); ell(d, x, y - h, 2.2, 2.2, fill=GEM)
-    line(d, [(68, 20), (76, 3), (84, 20)], 2.6, SILVER); line(d, base, 3.2, SILVER)
-    gem(d, 76, 13, 4.6)
-    sparkle(d, 10, 28, 6); sparkle(d, 40, 26, 5); sparkle(d, 9, 66, 4, (255, 190, 220, 255)); sparkle(d, 136, 34, 6, (255, 190, 220, 255))
-    return img
-
-
 # ---- her: the pet ----
 GW, GH = 136, 134
 JADE, JEWEL = (110, 178, 140, 255), (248, 248, 255, 255)
@@ -3500,12 +3420,6 @@ def i_radio(d, bg):
     ell(d, 10.4, 15.6, 3.2, 3.2, fill=bg); line(d, [(16, 13.4), (20.4, 13.4)], 1.7, bg); line(d, [(16, 17.6), (20.4, 17.6)], 1.7, bg)
 
 
-def i_out(d, bg):
-    arc(d, 14, 15, 7.4, 8, 180, 360, 2.2, IW)
-    for x in (7.4, 20.6):
-        d.rounded_rectangle([(x - 2.4) * S, 14.4 * S, (x + 2.4) * S, 21.6 * S], radius=2 * S, fill=IW)
-
-
 def i_volume(d, bg):
     d.polygon([(p * S, q * S) for p, q in ((5.4, 11.4), (8.6, 11.4), (13, 7), (13, 21), (8.6, 16.6), (5.4, 16.6))], fill=IW)
     arc(d, 13.6, 14, 4, 4.4, 305, 415, 2, IW); arc(d, 13.6, 14, 8, 8, 305, 415, 2, IW)
@@ -3562,7 +3476,7 @@ def i_gear(d, bg):
 
 
 ICONS = [("WHO", icon((236, 84, 142), i_who)), ("WEAR", icon((176, 98, 220), i_wear)), ("PHOTO", icon((240, 128, 84), i_photo)), ("KNOWN", icon((110, 104, 224), i_known)),
-         ("RADIO", icon((226, 72, 92), i_radio)), ("OUT", icon((70, 140, 226), i_out)), ("VOLUME", icon((38, 164, 156), i_volume)), ("VOICE", icon((224, 96, 60), i_voice)),
+         ("RADIO", icon((226, 72, 92), i_radio)), ("VOLUME", icon((38, 164, 156), i_volume)), ("VOICE", icon((224, 96, 60), i_voice)),
          ("ALARM", icon((232, 154, 36), i_alarm)), ("STEPS", icon((44, 150, 190), i_steps)), ("GAME", icon((58, 160, 88), i_game)), ("LIGHTS", icon((214, 166, 30), i_lights)),
          ("LANGUAGE", icon((60, 124, 214), i_language)), ("STATS", icon((86, 150, 110), i_stats)), ("OFF", icon((196, 52, 66), i_off)),
          ("TAB_PET", sign(i_heart)), ("TAB_SOUND", sign(i_note)), ("TAB_MORE", sign(i_star)), ("TAB_DEVICE", sign(i_gear))]
@@ -3584,7 +3498,7 @@ art += worn + [("GIFT", shrink(p_gift())), ("BADGE", shrink(p_badge()))]
 art += [(n if n.startswith("TAB_") else "I_" + n, shrink(f())) for n, f in ICONS]
 art += [("HEART", shrink(heart_shape(22, (255, 70, 100, 255), (120, 10, 40, 255)))),
         ("HEART_EMPTY", shrink(heart_shape(22, (70, 24, 48, 255), (140, 70, 100, 255)))),
-        ("BOWL", shrink(p_bowl())), ("Z", shrink(p_z())), ("MUSIC", shrink(p_note())), ("STAR", shrink(p_star())), ("PACIFIER", shrink(p_pacifier())), ("CHIBI", shrink(p_chibi())), ("BOLT", shrink(p_bolt())),
+        ("BOWL", shrink(p_bowl())), ("Z", shrink(p_z())), ("MUSIC", shrink(p_note())), ("STAR", shrink(p_star())), ("PACIFIER", shrink(p_pacifier())), ("BOLT", shrink(p_bolt())),
         ("TITLE", text([TITLE], 150, 36, 30)), ("TITLE_EN", text(["Princess"], 150, 36, 30)), ("TITLE_GOLD", text(["Cục vàng"], 150, 36, 30)), ("TITLE_GOLD_EN", text(["Gold nugget"], 150, 36, 30))]
 assert len(NOTES) == 4, "keep exactly four notes"
 art += [(f"NOTE_{i + 1}", text(n, 300, 150, 40)) for i, n in enumerate(NOTES)]
@@ -3593,10 +3507,9 @@ art += [(f"N{i}", text([str(i)], 22, 40, 34)) for i in range(10)] + [("COLON", t
 LABELS = [  # name, words, width, height, largest letter size
     ("SLEEP", "Ngủ", 60, 24, 18), ("WAKE", "Dậy", 60, 24, 18), ("FEED", "Ăn", 60, 24, 18),
     ("HUG", "Ôm", 60, 24, 18), ("PLAY", "Chơi", 60, 24, 18), ("MENU", "Cài đặt", 60, 24, 18),
-    ("QUIET", "Nhỏ", 60, 24, 18), ("LOUD", "To", 60, 24, 18), ("VOICE", "Ghi âm", 60, 24, 18),
-    ("MORE", "Thêm", 60, 24, 18), ("WHO", "Nhân vật", 60, 24, 18), ("LANG", "Ngôn ngữ", 60, 24, 18),
-    ("GAME", "Trò chơi", 60, 24, 18), ("LIGHT", "Màu đèn", 60, 24, 18), ("RADIO", "Đài", 60, 24, 18), ("PREV", "Trước", 60, 24, 18), ("RADIO_TITLE", "Đài phát thanh", 300, 44, 34), ("ALARM", "Báo thức", 60, 24, 18), ("HOUR", "Giờ", 60, 24, 18), ("MINUTE", "Phút", 60, 24, 18),
-    ("TURN_ON", "Bật", 60, 24, 18), ("TURN_OFF", "Tắt", 60, 24, 18), ("TRY", "Thử", 60, 24, 18), ("SNOOZE", "+5 phút", 60, 24, 18), ("MUTE", "Tắt tiếng", 60, 24, 18), ("UNMUTE", "Bật tiếng", 60, 24, 18), ("BACK", "Về", 60, 24, 18),
+    ("QUIET", "Nhỏ", 60, 24, 18), ("LOUD", "To", 60, 24, 18),
+    ("PREV", "Trước", 60, 24, 18), ("RADIO_TITLE", "Đài phát thanh", 300, 44, 34), ("HOUR", "Giờ", 60, 24, 18), ("MINUTE", "Phút", 60, 24, 18),
+    ("TURN_ON", "Bật", 60, 24, 18), ("TURN_OFF", "Tắt", 60, 24, 18), ("TRY", "Thử", 60, 24, 18), ("SNOOZE", "+5 phút", 60, 24, 18), ("BACK", "Về", 60, 24, 18),
     ("DELETE", "Xóa", 60, 24, 18), ("NEXT", "Tiếp", 60, 24, 18), ("RECORD", "Ghi", 60, 24, 18),
     ("STOP", "Dừng", 60, 24, 18), ("LISTEN", "Phát", 60, 24, 18),
     ("REC_TITLE", "Ghi âm", 170, 40, 30), ("REC_NONE", "Chưa có bản ghi", 170, 26, 18),
@@ -3604,9 +3517,8 @@ LABELS = [  # name, words, width, height, largest letter size
     ("REC_PLAYING", "Đang phát...", 170, 26, 18), ("REC_WAIT", "Đợi chút...", 170, 26, 18),
     ("REC_FULL", "Đầy bộ nhớ", 170, 26, 18), ("REC_SURE", "Bấm Xóa lần nữa", 170, 26, 18),
     ("FULL", "No", 40, 18, 14), ("FUN", "Vui", 40, 18, 14), ("REST", "Khỏe", 40, 18, 14),
-    ("HELLO", "Chào", 140, 40, 34), ("HELLO_NAME", "Cục dàng!", 140, 40, 34),
-    ("SETTINGS", "Cài đặt", 300, 44, 34), ("MORE_TITLE", "Thêm", 300, 44, 34), ("VOLUME", "Âm lượng", 150, 30, 22), ("MUTED", "Đã tắt tiếng", 150, 30, 22),
-    ("OFF_HINT", "Giữ nút đỏ 6 giây để tắt máy", 300, 26, 18), ("CLOSE", "Bấm nút bất kỳ để đóng", 300, 26, 16),
+    ("HELLO_NAME", "Cục dàng!", 140, 40, 34),
+    ("CLOSE", "Bấm nút bất kỳ để đóng", 300, 26, 16),
     ("PHOTO", "Ảnh", 60, 24, 18),
     ("GROUP", "Mục", 60, 24, 18), ("GOAL", "Mục tiêu", 60, 24, 18),
     ("RANDOM", "Bất kỳ", 60, 24, 18), ("UP", "Lên", 60, 24, 18), ("DOWN", "Xuống", 60, 24, 18), ("OPEN", "Mở", 60, 24, 18), ("CHANGE", "Đổi", 60, 24, 18), ("WEAR", "Mặc", 60, 24, 18), ("WORN", "Đã mặc", 60, 24, 18),
@@ -3621,20 +3533,13 @@ ENGLISH = {  # the same words in English, by name
     "MENU": "Settings",
     "QUIET": "Quieter",
     "LOUD": "Louder",
-    "VOICE": "Voice",
-    "MORE": "More",
-    "WHO": "Swap",
-    "LANG": "Language",
-    "GAME": "Game", "LIGHT": "Lights", "RADIO": "Radio", "PREV": "Previous", "RADIO_TITLE": "Radio",
-    "ALARM": "Alarm",
+    "PREV": "Previous", "RADIO_TITLE": "Radio",
     "HOUR": "Hour",
     "MINUTE": "Minute",
     "TURN_ON": "On",
     "TURN_OFF": "Off",
     "TRY": "Test",
     "SNOOZE": "+5 min",
-    "MUTE": "Mute",
-    "UNMUTE": "Unmute",
     "BACK": "Back",
     "DELETE": "Delete",
     "NEXT": "Next",
@@ -3652,13 +3557,7 @@ ENGLISH = {  # the same words in English, by name
     "FULL": "Food",
     "FUN": "Fun",
     "REST": "Rest",
-    "HELLO": "Hello",
     "HELLO_NAME": "Cục dàng!",
-    "SETTINGS": "Settings",
-    "MORE_TITLE": "More",
-    "VOLUME": "Volume",
-    "MUTED": "Sound is off",
-    "OFF_HINT": "Hold red for 6 seconds to switch off",
     "CLOSE": "Press any button to close",
     "PHOTO": "Photo", "GROUP": "Group", "GOAL": "Goal", "RANDOM": "Random", "UP": "Up", "DOWN": "Down", "OPEN": "Open", "CHANGE": "Change", "WEAR": "Wear", "WORN": "Worn",
 }
@@ -3794,10 +3693,9 @@ sheet = Image.new("RGB", (5 * 146, 2 * 126 + 60 + 160), (52, 20, 48))
 for i, (name, im) in enumerate(art[:10]):
     sheet.paste(im, (i % 5 * 146 + 5, i // 5 * 126 + 5), im)
 x = 5
-for name, im in [a for a in art[20:29] if a[0] != "CHIBI"]:
+for name, im in art[20:28]:
     sheet.paste(im, (x, 262), im); x += im.width + 14
 pics = dict(art)
 sheet.paste(pics["NOTE_1"], (5, 312), pics["NOTE_1"]); sheet.paste(pics["NOTE_2"], (320, 312), pics["NOTE_2"])
-p_chibi().save(HERE / "chibi.png")
 sheet.save(HERE / "art_preview.png")
 print("art bytes:", packed)

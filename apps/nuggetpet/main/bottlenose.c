@@ -1,5 +1,4 @@
 #include "bottlenose.h"
-#include "jack.h"
 #include "load.h"
 #include "meter.h"
 #include "common/i2c_bus.h"
@@ -8,8 +7,6 @@
 #include "fwog_main.h"
 #include "hardware/irq.h"
 #include "notes.h"
-#include "radio.h"
-#include "weather.h"
 #include "songs.h"
 #include "starter.h"
 #include "tuner.h"
@@ -43,7 +40,6 @@ static void on_rx(void) {
  * directions are only right once set; the display has to be running for that. */
 static void set_wires(uint32_t now) {
     wires_at = now;
-    jack_stop();                         /* its pins are set again too */
     fwog_io_cfg_t c;
     fwog_io_cfg_default(&c);
     const fwog_io_result_t r = fwog_io_dir_apply(&c);
@@ -355,13 +351,7 @@ static void radio_over(void) {
     radio_wanted = false;
 }
 
-static void say_beat(uint32_t now) {     /* the display's lights and her mouth follow it */
-    static uint32_t beat_told;
-    if (jack_on() && now - beat_told >= 40u && !fwog_link_uart_busy()) {
-        beat_told = now;
-        const uint8_t out[2] = { MSG_BEAT, (uint8_t)jack_loudness() };
-        fwog_link_uart_send_frame(out, sizeof out);
-    }
+static void say_radio(uint32_t now) {
     if (now - said_at >= 5000u) { said_at = now; tuner_say(); }
 }
 
@@ -380,7 +370,7 @@ static void songs_poll(uint32_t now) {
         if (!plays) {
             DIAG("[songs] stopped by the display\n");
             songs_choose(true, false);
-        } else say_beat(now);
+        } else say_radio(now);
     }
     static unsigned told;
     const unsigned is = songs_here ? 1u + 2u * songs_at() + 64u * songs_wanted : 0u;
@@ -429,7 +419,7 @@ static void radio_poll(uint32_t now) {
         snprintf(text, sizeof text, "@C %u\n", (unsigned)allowed);
         uart_puts(uart1, text);
     }
-    say_beat(now);
+    say_radio(now);
 }
 
 /* ---- the display ---- */
@@ -441,7 +431,6 @@ static void meter_poll(uint32_t now) {
     static uint32_t at;
     if (now - at < 20u) return;
     at = now;
-    if (jack_on()) return;                                  /* the sound needs the lines */
     if (!found || !state[0]) { meter_rest(); return; }      /* a module that starts looks at its lines */
     if (state[7] == SCREEN_ALARM) meter_show(METER_ALARM, 0, now);
     else if ((state[6] & FLAG_ASLEEP) || state[11] == sizeof LIGHTS - 2u) meter_show(METER_OFF, 0, now);       /* asleep, or all lights off in the settings */
@@ -466,10 +455,6 @@ static void display_poll(uint32_t now) {
         else if (length == STATE_SIZE && m[0] == MSG_STATE) {
             if (memcmp(state + 2, m + 2, STATE_SIZE - 2u)) state_new = true;
             memcpy(state, m, STATE_SIZE);
-            tuner_jack(state[12] & 0x80u, state[12] & 15u);
-            /* On the speaker the display does this itself. */
-            if ((state[12] & 0x80u) && tuner_on() && radio_wanted && (state[7] == SCREEN_ALARM || state[7] == SCREEN_GAME)) radio_ask(false, now);
-            if ((state[12] & 0x80u) && songs_on() && (state[7] == SCREEN_ALARM || state[7] == SCREEN_GAME)) songs_choose(true, false);
             if (press_count && press_id && state[1] == press_id) press_over(true);
         }
     }
@@ -598,7 +583,6 @@ static void check_for_command(uint32_t now) {
         if (!strcmp(word, "BRIDGE")) bridge();
         else if (!strcmp(word, "PROBE")) probe();
         else if (!strcmp(word, "PINS")) pins_test();
-        else if (!strcmp(word, "TONE")) jack_test();
         else if (!strcmp(word, "STATUS")) say_status();
         else if (!strcmp(word, "RADIO 1")) radio_ask(true, now);
         else if (!strcmp(word, "RADIO 0")) radio_ask(false, now);
@@ -617,22 +601,6 @@ static void check_for_command(uint32_t now) {
                 line_size = 0;
                 beat_at = to_ms_since_boot(get_absolute_time());
             }
-        }
-        else if (!strcmp(word, "LEVELS")) { weather_pause(); radio_levels(); }
-        else if (!strncmp(word, "SWEEP ", 6)) { weather_pause(); radio_sweep((unsigned)strtoul(word + 6, NULL, 10) % 601u); }
-        else if (!strcmp(word, "WEATHER")) weather_say();
-        else if (!strncmp(word, "WEATHER ", 8)) {           /* WEATHER <tenths of C> <humidity>: made up, for 20 s */
-            char *p = word + 8;
-            const int tenths = (int)strtol(p, &p, 10);
-            weather_pretend(tenths, (unsigned)strtoul(p, &p, 10));
-        }
-        else if (!strncmp(word, "HEAR ", 5)) {              /* HEAR <0|1> <hertz> <seconds> */
-            char *p = word + 5;
-            const unsigned r = (unsigned)strtoul(p, &p, 10);
-            const uint32_t hz = strtoul(p, &p, 10);
-            const unsigned s = (unsigned)strtoul(p, &p, 10);
-            weather_pause();
-            radio_hear(r, hz, s > 120u ? 120u : s);
         }
         else if (!strncmp(word, "PASSWORD ", 9)) {          /* PASSWORD <hex>: for the gift's own network. Never printed back. */
             if (!found) DIAG("[wifi] the module is not running\n");

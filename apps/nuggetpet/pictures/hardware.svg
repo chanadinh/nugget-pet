@@ -24,13 +24,13 @@
 <text x="340.0" y="294" font-size="14" fill="#d9b8cf" text-anchor="middle">23, 24, 29</text>
 <rect x="40" y="340" width="210" height="62" rx="12" fill="#4a2247" stroke="#6fdc82" stroke-width="2.5"/>
 <text x="54" y="366" font-size="17" fill="#6fdc82" text-anchor="start" font-weight="700">CC1101 radio 0</text>
-<text x="54" y="389" font-size="14.5" fill="#fff4fa" text-anchor="start">sub-GHz, listen only</text>
+<text x="54" y="389" font-size="14.5" fill="#fff4fa" text-anchor="start">sub-GHz, not used</text>
 <line x1="262" y1="371" x2="418" y2="371" stroke="#6fdc82" stroke-width="4" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="340.0" y="360" font-size="14.5" fill="#fff4fa" text-anchor="middle">SPI + signal</text>
 <text x="340.0" y="394" font-size="14" fill="#d9b8cf" text-anchor="middle">4, 6, 7, CS 5, 20</text>
 <rect x="40" y="440" width="210" height="62" rx="12" fill="#4a2247" stroke="#6fdc82" stroke-width="2.5"/>
 <text x="54" y="466" font-size="17" fill="#6fdc82" text-anchor="start" font-weight="700">CC1101 radio 1</text>
-<text x="54" y="489" font-size="14.5" fill="#fff4fa" text-anchor="start">sub-GHz, listen only</text>
+<text x="54" y="489" font-size="14.5" fill="#fff4fa" text-anchor="start">sub-GHz, not used</text>
 <line x1="262" y1="471" x2="418" y2="471" stroke="#6fdc82" stroke-width="4" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="340.0" y="460" font-size="14.5" fill="#fff4fa" text-anchor="middle">SPI + signal</text>
 <text x="340.0" y="494" font-size="14" fill="#d9b8cf" text-anchor="middle">4, 6, 7, CS 18, 21</text>

@@ -25,7 +25,7 @@ Custom firmware for the [FREE-WILi OG](https://freewili.com), a five-button gadg
 
 It started as a handmade gift. This is the same firmware, without the recorded voice, which stays private. Draw your own character, record your own voice, write your own notes, and give it to someone.
 
-![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
+![Six of its screens: being fed, being hugged, sleeping, the princess in a sun hat, the outfits and the steps](../apps/nuggetpet/pictures/screens.png)
 
 ## New in version 0.10
 
@@ -38,66 +38,7 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ![The steps page, the new Wear button, and the pet saying that today's points are full](../apps/nuggetpet/pictures/steps_wear_xp.png)
 
-## New in version 0.9
-
-![The four groups of settings: Pet, Sound, Extras and Device](../apps/nuggetpet/pictures/settings.png)
-
-- **New settings.** Four groups with icons instead of one long list, so nothing scrolls. Gray jumps to the next group, and the volume is a row of bars.
-
-## New in version 0.8
-
-- **Outfits to unlock** with levels, for both characters. Choose one under **Settings > Outfit**; the ones still locked are dark shapes.
-- **Levels arrive with a show.** A star drops in with the new number, and when there's something new to wear, a present falls down, shakes and bursts open.
-
-![A star with the new level, a present, and the pet in a new outfit](../apps/nuggetpet/pictures/level_up.gif)
-
-## New in version 0.7
-
-![It turns into light, flickers between two shapes, and bursts into a bigger one with rings, hearts and confetti](../apps/nuggetpet/pictures/evolution.gif)
-
-- **It evolves.** Growing up is now a six-second show, with a rising tune and flickering lights.
-- **Levels.** Feeding, hugs, playing and talking earn points. It becomes a child at level 5 and grown up at level 15, and levels go on to 99. With good daily care that's about 4 days and 2 weeks.
-
-![A baby, a child and grown up, with their levels](../apps/nuggetpet/pictures/growing.png)
-
-## New in version 0.6
-
-- **It grows up,** from a baby with a pacifier to a child to the grown-up character. After a star, a new baby starts again.
-- **The nugget really rolls** when you tilt the board, staying on the ground and turning as far as it travels.
-
-## New in version 0.5
-
-![Sick, a star, and back after a day away](../apps/nuggetpet/pictures/life.png)
-
-- **It lives and dies, like a real virtual pet.** Left alone for about a day, it gets sick. Feed it and hug it to make it better. After another day without help it becomes a star, and Hug starts a new life. One visit a day keeps it well.
-- **It can't die while the board is off.** It's a bit hungry when you come back, and after about a day away it says it missed you.
-- **Calmer needs.** From full, it takes about five hours to get hungry. Before, it was less than half an hour.
-
-## New in version 0.4
-
-- **The clock sets itself**, from a phone that opens the page or from the internet, daylight saving included. Before, switching the board fully off could lose the time until a computer set it again.
-- **Today's weather over Wi-Fi.** Type a city on the phone page, and the temperature and sky appear under the date.
-
-## New in version 0.3
-
-- **Your own songs, without Wi-Fi.** About 25 minutes of your music, or 13 in better quality, stored on the board. It's a station like the others, and it takes over when there's no Wi-Fi.
-- **It remembers eight Wi-Fi networks** with their passwords and joins one that's nearby. A phone's hotspot is one of them.
-- **The phone page speaks English** as well as Vietnamese. Each phone keeps its own choice.
-- **The opening also plays when you switch on with gray.** Holding the button used to skip it.
-
-## New in version 0.2
-
-![The opening, the princess, one list of settings, the stats page, the battery page, and the gold nugget's colours](../apps/nuggetpet/pictures/new.png)
-
-- **The princess** is here: the character the gift was made with, next to the gold nugget. The settings and the phone page take on the colour of whoever you pick.
-- **An opening** with stars, hearts, lights and a little tune.
-- **Thirty radio stations** and a random button. The seven lights flash with the beat.
-- **Your phone's hotspot as a backup** when the home Wi-Fi isn't there.
-- **A battery that learns itself.** It measures one run from full to empty, then gives a better percentage and the time left. It saves and switches off by itself when empty.
-- **A stats page:** how busy each chip is, memory, storage, Wi-Fi and battery.
-- **All settings in one list.**
-- **A secret sentence** you teach it. Your own recorded voice clips play only after it hears you say it.
-- **Headphones** through an I2S sound board, and **a music meter** on the Maestro board's lights.
+Older versions are in the [changelog](../apps/nuggetpet/CHANGELOG.md).
 
 ## What it does
 
@@ -106,7 +47,7 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 - **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
 - **Game Boy.** Load a game you own, and use the phone as the controller.
 - **Step counter.** Carry it on a walk and the pet earns points too.
-- **Alarm clock, voice recorder, talk-back game**, date and time, and the weather from the internet or an AcuRite wireless thermometer.
+- **Alarm clock, voice recorder, talk-back game**, date and time, and the weather from the internet.
 - **Two characters, two languages** (English and Vietnamese), on the screen and on the phone page.
 
 ## The firmware
@@ -116,7 +57,7 @@ This replaces everything the board came with. There are three programs, one per 
 | Chip | Runs | Does |
 |---|---|---|
 | Display RP2040 | our C firmware | the pet, screens, sound, games, alarm, recorder |
-| Main RP2040 | our C firmware, with the display program inside | MP3 decoding, thermometer, messages, updating the display chip |
+| Main RP2040 | our C firmware, with the display program inside | MP3 decoding, messages, updating the display chip |
 | ESP32-C6 | our MicroPython program | Wi-Fi, the phone page, radio stations |
 
 Start-up, memory layout, updating, backups and recovery are in [The firmware](../apps/nuggetpet/docs/FIRMWARE.md). How it all came together, wrong turns included, is in [The story](../apps/nuggetpet/docs/STORY.md).
@@ -179,7 +120,7 @@ No photos or voice clips are included, so there is no album and the pets chirp. 
 
 ## Good to know
 
-- It's a hobby project, tried on one board. The newest parts have had the least use: the step counter on real walks, levels and growing up, getting sick and dying, the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
+- It's a hobby project, tried on one board. The newest parts have had the least use: the step counter on real walks, levels and growing up, getting sick and dying, the learned battery, switching off when empty, the secret sentence, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The radio has been listened to for minutes at a time, not days.
 - No games are included. Use only games you own.
 - The stations belong to their broadcasters, and their addresses can change.
 
