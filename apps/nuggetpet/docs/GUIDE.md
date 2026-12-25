@@ -41,6 +41,21 @@ Gray jumps to the next group, except on the volume, where it means quieter. Yell
 
 It remembers everything when switched off.
 
+### Day, night and little surprises
+
+![Morning rain, a sunny day, an evening gift and a night with stars](../pictures/day.png)
+
+There's a window on the wall. The sun or the moon moves across it, and it shows the weather once you've [set a city](#weather). The room changes colour in the morning (5:00), by day (10:00), in the evening (17:00) and at night (20:00). Without the right time there's no window.
+
+Every 3 to 8 minutes while its page is open, a happy pet does something by itself:
+
+- It finds a flower, dances, or meets a butterfly. After 17:00 it's fireflies.
+- It puts up an umbrella when it rains and plays in the snow when it snows.
+- It yawns between 22:00 and 5:00.
+- About once a day it brings you a present, worth 10 points. Switching the board off and on can bring another; the daily limit still counts.
+
+Any button ends it and does its usual job at once. It makes no sound from 20:00 to 5:00, and nothing happens when it's hungry, sulking, sick or asleep, when the radio plays or while you walk. To see them all, send `M` to the display chip's USB port, again for the next one.
+
 ### Levels and growing up
 
 **Lv** and a small bar at the top left show its level and how far the next one is. Looking after it earns points:
@@ -55,6 +70,7 @@ It remembers everything when switched off.
 | Each new day together | 15 |
 | Every 200 steps | 1 |
 | Reaching the step goal | 10 |
+| A present it brings | 10 |
 
 - A level takes **70 points**, and at most **200 points a day** count. After that, caring for it shows "XP full today". The limit starts again at midnight, so it needs the right date.
 - Feeding only works, and only earns points, while food is below 90.

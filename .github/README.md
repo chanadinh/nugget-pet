@@ -43,6 +43,7 @@ Older versions are in the [changelog](../apps/nuggetpet/CHANGELOG.md).
 ## What it does
 
 - **A pet with feelings.** It grows from a baby as you look after it. It gets hungry, bored and sleepy, and sick if nobody comes. Feed it, hug it, play with it. Tilt the board and it slides; shake it and it gets dizzy.
+- **Day and night.** A window shows the sun, the moon and the weather. Now and then the pet surprises you: it finds a flower, dances, puts up an umbrella in the rain or brings you a present.
 - **Internet radio.** Thirty stations, from lofi and K-pop to Vietnamese ballads and Christmas songs. The pet sings, and the song name scrolls underneath.
 - **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
 - **Game Boy.** Load a game you own, and use the phone as the controller.

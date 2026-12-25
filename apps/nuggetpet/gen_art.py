@@ -3357,6 +3357,72 @@ def p_gift():
     return img
 
 
+def p_sun():
+    img, d = canvas(22, 22)
+    for k in range(8):
+        a = k * math.pi / 4
+        line(d, [(11 + 7.4 * math.cos(a), 11 + 7.4 * math.sin(a)), (11 + 9.6 * math.cos(a), 11 + 9.6 * math.sin(a))], 1.8, (255, 214, 90, 255))
+    ell(d, 11, 11, 6, 6, fill=(255, 224, 110, 255))
+    return img
+
+
+def p_moon():
+    img, d = canvas(16, 16)
+    ell(d, 8, 8, 6.6, 6.6, fill=(255, 244, 200, 255))
+    cut = Image.new("L", img.size, 255)
+    ell(ImageDraw.Draw(cut), 11.6, 6, 5.8, 5.8, fill=0)
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), cut))
+    return img
+
+
+def p_cloud():
+    img, d = canvas(26, 15)
+    for x, y, r in ((7, 9.5, 4.6), (13, 6.6, 5.6), (19, 9.2, 4.8)):
+        ell(d, x, y, r, r, fill=(240, 244, 252, 255))
+    d.rounded_rectangle([3 * S, 9 * S, 23.6 * S, 14 * S], radius=2.4 * S, fill=(240, 244, 252, 255))
+    return img
+
+
+def p_flower():
+    img, d = canvas(30, 44)
+    curve(d, [(15, 43), (13, 34), (15, 24), (15, 16)], 2.6, 2.2, (74, 158, 84, 255))
+    for s in (-1, 1):
+        ell(d, 14 + 5 * s, 33 - s, 5, 2.4, fill=(98, 184, 104, 255))
+    for k in range(6):
+        a = k * math.pi / 3
+        ell(d, 15 + 7 * math.sin(a), 13 - 7 * math.cos(a), 4.8, 4.8, fill=(255, 150, 196, 255), outline=(206, 84, 140, 255), width=1)
+    ell(d, 15, 13, 4.6, 4.6, fill=(255, 214, 90, 255), outline=(214, 150, 40, 255), width=1)
+    return img
+
+
+def p_butterfly():
+    img, d = canvas(26, 22)
+    for s in (-1, 1):
+        ell(d, 13 + 6.2 * s, 8, 5.8, 6, fill=(120, 196, 255, 255), outline=(48, 92, 170, 255), width=1.2)
+        ell(d, 13 + 5 * s, 15.6, 4.2, 4.4, fill=(176, 156, 255, 255), outline=(88, 70, 170, 255), width=1.2)
+        ell(d, 13 + 6.6 * s, 7.4, 2, 2.2, fill=(255, 250, 220, 255))
+        line(d, [(13, 5), (13 + 3 * s, 1.4)], 1, (60, 40, 70, 255))
+    line(d, [(13, 5), (13, 18)], 2.4, (60, 40, 70, 255))
+    return img
+
+
+def p_umbrella():
+    img, d = canvas(108, 66)
+    line(d, [(54, 5), (54, 64)], 2.6, (120, 76, 60, 255))
+    line(d, [(54, 5), (54, 1.6)], 2.4, (150, 40, 90, 255))
+    top = Image.new("RGBA", img.size, (0, 0, 0, 0)); t = ImageDraw.Draw(top)
+    ell(t, 54, 38, 51, 34, fill=(255, 122, 170, 255), outline=(150, 40, 90, 255), width=2)
+    for rx in (31, 12):
+        ell(t, 54, 38, rx, 34, fill=(255, 176, 206, 255) if rx == 31 else (255, 122, 170, 255), outline=(150, 40, 90, 255), width=1.4)
+    cut = Image.new("L", img.size, 0); c = ImageDraw.Draw(cut)
+    c.rectangle([0, 0, 108 * S, 38 * S], fill=255)
+    for x in (13, 32.5, 54, 75.5, 95):                                # the scalloped edge
+        ell(c, x, 39, 9.6, 5, fill=0)
+    top.putalpha(ImageChops.multiply(top.getchannel("A"), cut))
+    img.alpha_composite(top)
+    return img
+
+
 TRIM = {}
 LOOKS = ("SATIN", "MINT", "FLORAL", "BEACH", "BROCADE", "AODAI", "HANFU", "SHANGHAI", "LACE", "BEAR", "RUFFLE", "PALM", "BRONZE", "ROSE", "NOIR") + NEW_LOOKS
 OUTFITS = [("SANTA", w_santa), ("EARS", w_ears), ("SHADES", w_shades), ("FLOWERS", w_flowers), ("PHONES", w_phones),
@@ -3495,6 +3561,8 @@ for i, (n, im) in enumerate(worn):                                     # no empt
         TRIM[n[4:]] = box[0], box[1] - 14
         worn[i] = n, im.crop(box)
 art += worn + [("GIFT", shrink(p_gift())), ("BADGE", shrink(p_badge()))]
+art += [("SUN", shrink(p_sun())), ("MOON", shrink(p_moon())), ("CLOUD", shrink(p_cloud())), ("FLOWER", shrink(p_flower())),
+        ("BUTTERFLY", shrink(p_butterfly())), ("UMBRELLA", shrink(p_umbrella()))]
 art += [(n if n.startswith("TAB_") else "I_" + n, shrink(f())) for n, f in ICONS]
 art += [("HEART", shrink(heart_shape(22, (255, 70, 100, 255), (120, 10, 40, 255)))),
         ("HEART_EMPTY", shrink(heart_shape(22, (70, 24, 48, 255), (140, 70, 100, 255)))),

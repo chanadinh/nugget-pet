@@ -37,6 +37,7 @@
 #include "nugget.h"
 #include "glow.h"
 #include "music.h"
+#include "moments.h"
 #include "motion.h"
 #include "game.h"
 #include "looks.h"
@@ -66,8 +67,16 @@ static bool night;                       /* colours currently on screen */
 static uint16_t accent(void) { return pet.nugget ? RGB(255, 196, 60) : RGB(255, 130, 180); }
 static uint16_t dim(void)    { return pet.nugget ? RGB(94, 68, 40) : RGB(96, 48, 86); }
 
-static uint16_t wall(void)  { return night ? RGB(16, 16, 44) : RGB(62, 24, 60); }
-static uint16_t ground(void) { return night ? RGB(28, 28, 66) : RGB(92, 40, 80); }
+/* Awake, its room follows the day; the other pages stay as they are. Dark enough for white letters. */
+static part_t part, part_shown;          /* now, and the one its page is drawn with */
+static uint16_t wall(void)  {
+    static const uint16_t of[] = { RGB(62, 24, 60), RGB(100, 50, 76), RGB(78, 32, 82), RGB(74, 28, 54), RGB(32, 18, 56) };
+    return night ? RGB(16, 16, 44) : of[screen == ON_PET ? part_shown : PART_NONE];
+}
+static uint16_t ground(void) {
+    static const uint16_t of[] = { RGB(92, 40, 80), RGB(144, 82, 92), RGB(112, 54, 106), RGB(126, 60, 56), RGB(52, 32, 84) };
+    return night ? RGB(28, 28, 66) : of[screen == ON_PET ? part_shown : PART_NONE];
+}
 
 /* ------------------------------------------------------------------ sound -- */
 typedef struct { uint16_t hz, ms; } note_t;          /* hz 0 is a rest; keep under 2500 */
@@ -82,6 +91,7 @@ TUNE(snd_needy) = { {587, 110}, {0, 60}, {494, 180} };
 TUNE(snd_beep)  = { {784, 70} };
 TUNE(snd_level) = { {784, 70}, {988, 70}, {1175, 70}, {1568, 260} };
 TUNE(snd_gift)  = { {659, 80}, {784, 80}, {1047, 80}, {1319, 160}, {1047, 80}, {1319, 80}, {1568, 380} };
+TUNE(snd_find)  = { {784, 80}, {988, 80}, {1319, 200} };
 TUNE(snd_love)  = { {523, 130}, {659, 130}, {784, 130}, {1047, 220}, {784, 130}, {1047, 460} };
 /* The alarm: a music box, four phrases. */
 TUNE(ring_1) = { {523, 170}, {659, 170}, {784, 170}, {1047, 340}, {784, 170}, {0, 250} };
@@ -601,7 +611,7 @@ static void stamp_her(int face, int cx, int bottom, float wide, float high, floa
 static void stamp1(int id, int cx, int bottom) { stamp(id, cx, bottom, art[id].w, art[id].h); }
 
 static void shadow(int cx, int half) {
-    const uint16_t c = screen == ON_WELCOME ? (pet.nugget ? RGB(44, 18, 4) : RGB(36, 10, 42)) : night ? RGB(18, 18, 48) : RGB(66, 26, 60);
+    const uint16_t c = screen == ON_WELCOME ? (pet.nugget ? RGB(44, 18, 4) : RGB(36, 10, 42)) : night ? RGB(18, 18, 48) : screen == ON_PET && part_shown ? blend(ground(), 0, 5) : RGB(66, 26, 60);
     if (half < 8) half = 8;
     for (int y = -6; y <= 6; y++) {
         const int w = (int)(sqrtf(1.0f - (float)(y * y) / 42.0f) * (float)half);
@@ -703,6 +713,59 @@ static void draw_outside(void) {
     scene_text(250, 100, words[pet.english ? 1 : 0][sky_kind - 1u], RGB(130, 215, 255));
 }
 
+/* A window on the wall: the sky at this time of day, with the weather when it is known. */
+#define WINDOW_X 5
+#define WINDOW_Y 45
+#define WINDOW_W 50
+#define WINDOW_H 46
+static void window_dot(int x, int y, int w, int h, uint16_t c) {         /* inside the window only */
+    for (int j = y < 0 ? 0 : y; j < y + h && j < WINDOW_H; j++)
+        for (int i = x < 0 ? 0 : x; i < x + w && i < WINDOW_W; i++) scene[(WINDOW_Y + j) * SCENE_W + WINDOW_X + i] = c;
+}
+static void draw_window(uint32_t now) {
+    if (!part || !clock_ok) return;
+    static const uint16_t top[] = { 0, RGB(120, 186, 240), RGB(76, 160, 240), RGB(92, 64, 140), RGB(12, 16, 52) };
+    static const uint16_t low[] = { 0, RGB(255, 214, 178), RGB(186, 226, 255), RGB(255, 150, 90), RGB(44, 46, 104) };
+    const uint16_t frame = night ? RGB(70, 62, 96) : RGB(236, 206, 190);
+    const unsigned kind = sky_at && (int32_t)(now - sky_at) <= 200000 ? sky_kind : 0u;
+    const bool dark = part == PART_NIGHT, grey = kind >= SKY_CLOUDS, wet = kind == SKY_RAIN || kind == SKY_STORM;
+    const bool flash = kind == SKY_STORM && now % 5200u < 120u;
+    for (int y = -3; y < WINDOW_H + 3; y++)
+        for (int x = -3; x < WINDOW_W + 3; x++) scene[(WINDOW_Y + y) * SCENE_W + WINDOW_X + x] = frame;
+    for (int y = 0; y < WINDOW_H; y++) {
+        uint16_t c = blend(top[part], low[part], (unsigned)y * 15u / (WINDOW_H - 1u));
+        if (grey) c = blend(c, dark ? RGB(38, 40, 62) : RGB(150, 160, 178), wet ? 11u : 8u);
+        if (flash) c = blend(c, WHITE, 10);
+        window_dot(0, y, WINDOW_W, 1, c);
+    }
+    if (dark && !grey)
+        for (uint32_t i = 0; i < 9u; i++) {                              /* they twinkle */
+            const int size = (now / 700u + i * 5u) % 9u ? 1 : 2;
+            window_dot((int)(i * 23u % 47u) + 1, (int)(i * 17u % 39u) + 2, size, size, RGB(255, 244, 200));
+        }
+    /* The sun goes over from five to eight, the moon through the night. */
+    const int minute = today.hour * 60 + today.min, since = dark ? (minute + 240) % 1440 : minute - 300, all = dark ? 540 : 900;
+    const int x = 11 + since * (WINDOW_W - 22) / all, up = (int)(18.0f * sinf(3.14159f * (float)since / (float)all));
+    if (!grey) stamp1(dark ? ART_MOON : ART_SUN, WINDOW_X + x, WINDOW_Y + 38 - up);
+    if (grey) {
+        const int drift = (int)(6.0f * sinf((float)(now % 100000u) * 6.2831853f / 25000.0f));
+        stamp1(ART_CLOUD, WINDOW_X + 20 + drift, WINDOW_Y + 19);
+        stamp1(ART_CLOUD, WINDOW_X + 31 - drift, WINDOW_Y + 28);
+    }
+    for (uint32_t i = 0; i < 9u; i++) {
+        const int at = (int)(i * 19u % 47u) + 1;
+        if (wet) window_dot(at, (int)((now / 12u + i * 29u) % 60u) - 8, 1, 6, RGB(150, 200, 255));
+        if (kind == SKY_SNOW) window_dot(at + (int)(2.0f * sinf((float)(now % 100000u) / 500.0f + (float)i)), (int)((now / 60u + i * 29u) % 52u) - 3, 2, 2, WHITE);
+    }
+    if (kind == SKY_FOG) for (int y = 14; y < WINDOW_H; y += 9) window_dot(0, y, WINDOW_W, 4, blend(low[part], RGB(210, 214, 224), dark ? 5u : 11u));
+    if (night) for (int y = 0; y < WINDOW_H; y++)                        /* asleep: the room is dark, and so is the window */
+        for (int i = 0; i < WINDOW_W; i++) { uint16_t *p = &scene[(WINDOW_Y + y) * SCENE_W + WINDOW_X + i]; *p = blend(*p, RGB(16, 16, 44), 6); }
+    window_dot(WINDOW_W / 2 - 1, 0, 2, WINDOW_H, frame);
+    window_dot(0, WINDOW_H / 2 - 1, WINDOW_W, 2, frame);
+    for (int y = 0; y < 4; y++)                                           /* and a sill */
+        for (int i = -5; i < WINDOW_W + 5; i++) scene[(WINDOW_Y + WINDOW_H + 2 + y) * SCENE_W + WINDOW_X + i] = blend(frame, 0, y == 3 ? 5u : 1u);
+}
+
 static void draw_clock(void) {
     draw_outside();
     char s[16];
@@ -725,9 +788,11 @@ static void draw_clock(void) {
 }
 
 /* ------------------------------------------------------------- reactions -- */
-typedef enum { R_NONE, R_EAT, R_HUG, R_PLAY, R_NO, R_TIRED, R_WAKE, R_DIZZY } react_t;
+typedef enum { R_NONE, R_EAT, R_HUG, R_PLAY, R_NO, R_TIRED, R_WAKE, R_DIZZY, R_MOMENT } react_t;
 static react_t react;
 static uint32_t react_at, react_ms;
+static moment_t doing;                   /* with R_MOMENT: what it does by itself */
+static bool     brought;                 /* and that present was worth something */
 
 static void start_react(react_t r, uint32_t ms, uint32_t now) {
     react = r;
@@ -743,6 +808,65 @@ static void floaters(int id, uint32_t t, int count) {
         const int x = 128 + side * (62 + (i * 17) % 34) + (int)(6.0f * sinf((float)age / 170.0f + (float)i));
         const int size = age < 200u ? (int)(art[id].w * age / 200u) : art[id].w;
         stamp(id, x, 120 - (int)(age * 90u / life), size, size * art[id].h / art[id].w);
+    }
+}
+
+#define MOMENT_MS 6000u
+#define MOMENT_OPENS 2300u               /* the present */
+static const char *moment_says(uint32_t t) {
+    static const char *const says[MOMENTS][2] = { [MOMENT_FLOWER] = { "Có bông hoa nè! ♥", "I found a flower! ♥" }, [MOMENT_DANCE] = { "Nhảy cùng nhé!", "Dance with me!" },
+        [MOMENT_VISITOR] = { "Bướm kìa!", "A butterfly!" }, [MOMENT_YAWN] = { "Khuya rồi đó...", "It's getting late..." }, [MOMENT_RAIN] = { "Mưa rồi nè!", "It's raining!" }, [MOMENT_SNOW] = { "Tuyết rơi nè!", "It's snowing!" } };
+    if (doing == MOMENT_GIFT) return t < MOMENT_OPENS ? (pet.english ? "This is for you..." : "Tặng nè...") : brought ? (pet.english ? "A little gift! +10 XP" : "Quà nhỏ! +10 XP") : pet.english ? "A little gift! ♥" : "Quà nhỏ nè! ♥";
+    if (doing == MOMENT_VISITOR && part >= PART_EVENING) return pet.english ? "Fireflies!" : "Đom đóm kìa!";
+    return says[doing][pet.english ? 1 : 0];
+}
+
+static void scene_dot(int x, int y, int w, int h, uint16_t c, unsigned a) {
+    for (int j = y < 0 ? 0 : y; j < y + h && j < SCENE_H; j++)
+        for (int i = x < 0 ? 0 : x; i < x + w && i < SCENE_W; i++) scene[j * SCENE_W + i] = blend(scene[j * SCENE_W + i], c, a);
+}
+
+/* What belongs to it; `x` is the middle of the pet and `top` the top of its head. */
+static void moment_behind(uint32_t t, int x, int top) {
+    const int high = t < 350u ? (int)(t * 66u / 350u) : t > MOMENT_MS - 350u && t < MOMENT_MS ? (int)((MOMENT_MS - t) * 66u / 350u) : 66;
+    if (doing != MOMENT_RAIN) return;
+    int roof = top + 10;                                     /* where the umbrella ends */
+    if (roof < 38) roof = 38;
+    for (uint32_t i = 0; i < 26u; i++) {
+        const int rx = (int)(i * 61u % SCENE_W), ry = (int)((t / 4u + i * 47u) % 176u) - 12;
+        if (rx > x - 52 && rx < x + 52 && ry > roof - 34) continue;                 /* dry under it */
+        scene_dot(rx, ry, 2, 9, RGB(140, 190, 255), 9);
+    }
+    if (high > 4) stamp(ART_UMBRELLA, x, roof + 28, 108 * high / 66, high);
+}
+
+static void moment_front(uint32_t t, int x, int floor) {
+    if (doing == MOMENT_FLOWER) {
+        const int high = t < 500u ? (int)(t * 44u / 500u) : 44;
+        if (high > 2) stamp(ART_FLOWER, x - 66 + (int)(2.0f * sinf((float)t / 300.0f)), floor, 30 * high / 44, high);
+    } else if (doing == MOMENT_DANCE) { floaters(ART_MUSIC, t, 5); floaters(ART_STAR, t + 700u, 3); }
+    else if (doing == MOMENT_VISITOR && part >= PART_EVENING) {
+        for (uint32_t i = 0; i < 7u; i++) {
+            const float a = (float)t / (900.0f + 90.0f * (float)i) + (float)i * 1.7f;
+            const int fx = 128 + (int)((40.0f + 11.0f * (float)i) * cosf(a)), fy = 62 + (int)(40.0f * sinf(a * 1.3f));
+            const unsigned glow = (unsigned)(7.0f + 6.0f * sinf((float)t / 260.0f + (float)i * 2.0f));
+            scene_dot(fx - 3, fy - 3, 8, 8, RGB(190, 230, 90), glow / 3u);
+            scene_dot(fx - 1, fy - 1, 4, 4, RGB(240, 255, 150), glow);
+        }
+    } else if (doing == MOMENT_VISITOR) {                    /* in from the left, round it, and away */
+        const float p = (float)t / (float)MOMENT_MS;
+        const int bx = (int)(-20.0f + 296.0f * p + 34.0f * sinf(p * 12.6f)), by = 46 + (int)(24.0f * sinf(p * 17.0f)) + (int)(3.0f * sinf((float)t / 70.0f));
+        stamp(ART_BUTTERFLY, bx, by, 8 + (int)(18.0f * fabsf(sinf((float)t / 85.0f))), 22);
+    } else if (doing == MOMENT_GIFT) {
+        const int gx = x < 104 ? 26 : x - 78;
+        const int drop = t < 400u ? (int)((400u - t) * 120u / 400u) : 0;
+        if (t < MOMENT_OPENS) stamp1(ART_GIFT, gx + (t > 1300u ? (int)(3.0f * sinf((float)t / 28.0f)) : 0), floor + 3 - drop);
+        else { floaters(ART_HEART, t, 5); floaters(ART_STAR, t + 400u, 5); }
+    } else if (doing == MOMENT_SNOW) {
+        for (uint32_t i = 0; i < 30u; i++) {
+            const int size = 2 + (int)(i % 3u);
+            scene_dot((int)(i * 61u % SCENE_W) + (int)(6.0f * sinf((float)t / 600.0f + (float)i)), (int)((t / (14u + i % 3u * 5u) + i * 47u) % 168u) - 6, size, size, WHITE, 12);
+        }
     }
 }
 
@@ -823,7 +947,8 @@ static void draw_strip(uint32_t now) {
     uint32_t *const all[] = { &missed_at, &better_at, &grew_at, &full_at };
     for (int i = 0; i < 4; i++)
         if (*all[i] && (int32_t)(now - *all[i]) >= (int32_t)MISSED_MS) *all[i] = 0;    /* they can be 1 ms ahead */
-    const char *const say = grew_at ? (level_age(&level) == AGE_GROWN ? (pet.english ? "All grown up! ♥" : "Lớn thật rồi! ♥") : pet.english ? "I'm bigger now! ♥" : "Lớn hơn rồi nè! ♥")
+    const char *const say = react == R_MOMENT ? moment_says(now - react_at)
+                          : grew_at ? (level_age(&level) == AGE_GROWN ? (pet.english ? "All grown up! ♥" : "Lớn thật rồi! ♥") : pet.english ? "I'm bigger now! ♥" : "Lớn hơn rồi nè! ♥")
                           : better_at ? (pet.english ? "All better! ♥" : "Khỏe lại rồi! ♥")
                           : missed_at ? (pet.english ? "I missed you! ♥" : "Nhớ quá đi! ♥")
                           : life.sick ? (pet.english ? "Sick: feed and hug me" : "Ốm rồi, ăn và ôm nhé")
@@ -857,6 +982,7 @@ static void draw_scene(uint32_t now) {
     const uint16_t w = wall(), g = ground();
     for (unsigned i = 0; i < SCENE_W * GROUND_Y; i++) scene[i] = w;
     for (unsigned i = SCENE_W * GROUND_Y; i < SCENE_W * SCENE_H; i++) scene[i] = g;
+    if (screen == ON_PET) draw_window(now);
     if (!pet.asleep && talk != TALK_LISTEN) draw_clock();
 
     const uint32_t t = now - react_at;
@@ -883,6 +1009,20 @@ static void draw_scene(uint32_t now) {
     case R_TIRED: face = ART_FACE_SLEEPY; x += (int)(6.0f * sinf((float)t / 60.0f)); break;
     case R_WAKE:  face = ART_FACE_HAPPY;  breath = 0.05f * sinf((float)t / 90.0f); break;
     case R_DIZZY: face = ART_FACE_SLEEPY; x += (int)(9.0f * sinf((float)t / 190.0f)); break;
+    case R_MOMENT:
+        x += (int)motion.at;
+        if (doing == MOMENT_DANCE) {
+            face = t / 900u % 2u ? ART_FACE_PLAY : ART_FACE_HAPPY;
+            x += (int)(13.0f * sinf((float)t / 230.0f));
+            lift = (int)(7.0f * fabsf(sinf((float)t / 230.0f)));
+        } else if (doing == MOMENT_YAWN) {
+            const bool open = t % 3000u > 900u && t % 3000u < 2100u;                 /* a long one, twice */
+            face = open ? ART_FACE_EAT : ART_FACE_SLEEPY;
+            breath = open ? 0.04f : 0.0f;
+        } else if (doing == MOMENT_GIFT) face = t < MOMENT_OPENS ? ART_FACE_HAPPY : ART_FACE_LOVE;
+        else if (doing == MOMENT_FLOWER) face = t < 500u ? ART_FACE_HAPPY : ART_FACE_LOVE;
+        else face = t < 900u ? ART_FACE_EAT : ART_FACE_PLAY;                         /* oh! */
+        break;
     case R_NONE:
         if (pet.asleep) break;
         x += (int)motion.at;
@@ -905,7 +1045,7 @@ static void draw_scene(uint32_t now) {
         x += (int)(7.0f * sinf((float)(now % 100000u) / 420.0f));
     }
     const float turn = react == R_DIZZY ? 0.16f * sinf((float)t / 190.0f)
-                     : react == R_NONE && !pet.asleep ? motion.at * (pet.nugget ? 1.0f / (48.0f * tall()) : 0.004f) + (sings ? 0.07f * sinf((float)(now % 100000u) / 420.0f) : 0.0f) : 0.0f;    /* the nugget rolls, she leans */
+                     : (react == R_NONE || react == R_MOMENT) && !pet.asleep ? motion.at * (pet.nugget ? 1.0f / (48.0f * tall()) : 0.004f) + (sings ? 0.07f * sinf((float)(now % 100000u) / 420.0f) : react == R_MOMENT && doing == MOMENT_DANCE ? 0.09f * sinf((float)t / 230.0f) : 0.0f) : 0.0f;    /* the nugget rolls, she leans */
 
     if (talk == TALK_LISTEN) face = ART_FACE_HAPPY;
     if (talk == TALK_SPEAK) {
@@ -915,12 +1055,13 @@ static void draw_scene(uint32_t now) {
     }
     if (pet.nugget) face += ART_NUG_HAPPY - ART_FACE_HAPPY;
     const bool small = age_now() != AGE_GROWN;
-    const bool strip = !sings && (life.sick || missed_at || better_at || grew_at || full_at);
+    const bool strip = !sings && (life.sick || missed_at || better_at || grew_at || full_at || react == R_MOMENT);
     if (strip) lift += 13;                               /* room for the words */
     if (!sings && !strip) shadow(x, (int)(42.0f * (small ? tall() * 0.86f : 1.0f)) - lift);
     const int dw = (int)((float)art[face].w * (1.0f - breath)), dh = (int)((float)art[face].h * (1.0f + breath));
     const int head = 150 - (int)((float)(150 - (pet.nugget ? 52 : 34)) * tall());
     if (react == R_DIZZY) dizzy_stars(x, head, t, false);
+    if (react == R_MOMENT) moment_behind(t, x, 150 - lift - (int)((float)art[face].h * tall()));
     if (small || wearing() || fabsf(turn) > 0.03f) {
         const bool quiet = talk != TALK_SPEAK && !sings && (react == R_NONE || react == R_DIZZY) && mood != MOOD_HUNGRY && mood != MOOD_SULKY;
         stamp_her(face, x, 150 - lift, 1.0f - breath, 1.0f + breath, turn, quiet);
@@ -928,6 +1069,7 @@ static void draw_scene(uint32_t now) {
     else stamp(face, x, 150 - lift, dw, dh);
     if (react == R_DIZZY) dizzy_stars(x, head, t, true);
 
+    if (react == R_MOMENT) moment_front(t, x, 137);
     if (react == R_EAT) stamp1(ART_BOWL, home + 96, 156);
     if (sings) floaters(ART_MUSIC, now, 4);
     if (react == R_HUG) floaters(ART_HEART, t, 6);
@@ -2664,8 +2806,29 @@ static void care(action_t a, uint32_t now) {
 
 /* Testing over USB: a y g b r press gray yellow green blue red. */
 static bool usb_talk;                    /* t: holds blue until the next t */
+static moment_t moment_last;
+static uint16_t gift_day = 0xFFFFu;      /* it brings one a day; not saved, as the points have their own limit */
+static uint16_t day_now(void) { return clock_ok ? (uint16_t)(clock_seconds() / 86400u) : 0u; }
+static void moment_begin(moment_t what, bool shown, uint32_t now) {
+    doing = moment_last = what;
+    start_react(R_MOMENT, MOMENT_MS, now);
+    DIAG("[pet] by itself: %d\n", what);
+    brought = false;
+    if (what == MOMENT_GIFT && !shown) {
+        gift_day = day_now();
+        const unsigned had = level.points;
+        earn(EARN_GIFT);
+        brought = level.points != had;                       /* not on a full day, or at the last level */
+    }
+    if (part == PART_NIGHT) return;                          /* no noise at night */
+    if (what == MOMENT_GIFT) PLAY(snd_gift);
+    else if (what == MOMENT_DANCE) PLAY(snd_play);
+    else PLAY(snd_find);
+}
+
 static bool up_ask;                      /* U: shows a new level with a present; nothing really changes */
 static bool evolve_ask;                  /* E: shows how it grows */
+static bool moment_ask;                  /* M: the next little surprise, now */
 static uint8_t usb_buttons(void) {
     static const char keys[] = "aygbr";
     const int c = getchar_timeout_us(0);
@@ -2674,6 +2837,7 @@ static uint8_t usb_buttons(void) {
     if (c == 't') usb_talk = !usb_talk;
     if (c == 'E') evolve_ask = true;
     if (c == 'U') up_ask = true;
+    if (c == 'M') moment_ask = true;
     if (c == 'L') learn_tell();
     if (c == 2 && !rec_active() && talk == TALK_OFF) {       /* load_game.py */
         music_stop();
@@ -2953,6 +3117,7 @@ int main(void) {
         while (now - second_at >= 1000u) {
             second_at += 1000u;
             read_clock();
+            part = part_of_day(clock_ok, today.hour);
             if (clock_ok) steps_day(&steps, (uint16_t)(clock_seconds() / 86400u));
             if (seconds % 5u == 0 && !rec_active())
                 DIAG("[steps] today %u total %lu goal %u day %u in a row %d\n", steps.today, (unsigned long)steps.total, steps.goal, steps.day, walk.run);
@@ -3128,6 +3293,13 @@ int main(void) {
                 static int show;
                 if (!pet.asleep && react == R_NONE && talk == TALK_OFF) { show = show % (OUTFITS - 1) + 1; up_begin(outfit_level(show), show, true, now); break; }
             }
+            /* Any press comes first, and so does the radio. */
+            if (react == R_MOMENT && (pressed || blue_armed || want_talk || music_on() || pet.asleep || life.sick)) react = R_NONE;
+            if (moment_ask) {
+                moment_ask = false;
+                static int show;
+                if (!pet.asleep && react == R_NONE && talk == TALK_OFF) { show = show % (MOMENTS - 1) + 1; moment_begin((moment_t)show, true, now); break; }
+            }
             if (talk == TALK_OFF && want_talk && mic_ok && !pet.asleep) { blue_armed = false; talk_begin(now); }
             if (talk == TALK_LISTEN) {
                 talk_listen(now);
@@ -3197,7 +3369,16 @@ int main(void) {
                 chat_at = 0;
                 if (react == R_NONE && (!audio_ok || i2s_audio_is_idle())) say_random(-1);
             }
-            redraw = redraw || night != (bool)pet.asleep;
+            static uint32_t moment_at;
+            if (!moment_at) moment_at = (now + moment_wait(roll())) | 1u;
+            else if ((pressed || react != R_NONE || talk != TALK_OFF) && (int32_t)(moment_at - now) < 20000) moment_at = (now + 20000u) | 1u;
+            else if ((int32_t)(now - moment_at) >= 0) {
+                moment_at = 0;
+                if ((mood == MOOD_HAPPY || mood == MOOD_SLEEPY) && !life.sick && !music_on() && !snooze_at && !walk_going(&walk, now) &&
+                    !missed_at && !better_at && !grew_at && !full_at && (!audio_ok || i2s_audio_is_idle()))
+                    moment_begin(moment_pick(clock_ok, today.hour, sky_at && (int32_t)(now - sky_at) <= 200000 ? sky_kind : 0u, gift_day != day_now(), moment_last, roll()), false, now);
+            }
+            redraw = redraw || night != (bool)pet.asleep || part != part_shown;
             break;
         }
         case ON_SETTINGS: {
@@ -3448,6 +3629,7 @@ int main(void) {
         if (screen_ok) {
             if (redraw) {
                 night = pet.asleep;
+                part_shown = part;
                 if (screen == ON_PET) draw_pet_screen(); else draw_settings_screen();
                 shown = pet;
             }

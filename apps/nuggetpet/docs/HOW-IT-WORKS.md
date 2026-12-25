@@ -31,7 +31,7 @@ Measured on the board: 128 kbps stereo needs 38.3 frames a second and takes abou
 
 ## The pet
 
-`pet.c` is plain C with no hardware in it, so its rules can be run on a computer. The same goes for `alarm.c` and `motion.c`.
+`pet.c` is plain C with no hardware in it, so its rules can be run on a computer. The same goes for `alarm.c`, `motion.c` and `moments.c`.
 
 Every picture and word is drawn by `gen_art.py` into 256-colour images in `art.c`. The nugget's sounds are made from tones in `nugget.c`. Voice clips, if you add any, are packed four to one by `gen_voice.py`.
 

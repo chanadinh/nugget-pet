@@ -86,7 +86,7 @@ typedef enum { AGE_BABY, AGE_CHILD, AGE_GROWN } age_t;
 #define LEVEL_MOST   120
 #define LEVEL_CHILD  5
 #define LEVEL_GROWN  15
-enum { EARN_FEED = 8, EARN_HUG = 3, EARN_HUG_AGAIN = 1, EARN_PLAY = 6, EARN_TALK = 8, EARN_TALK_AGAIN = 2, EARN_CURE = 20, EARN_GOAL = 10, EARN_DAY = 15 };
+enum { EARN_FEED = 8, EARN_HUG = 3, EARN_HUG_AGAIN = 1, EARN_PLAY = 6, EARN_TALK = 8, EARN_TALK_AGAIN = 2, EARN_CURE = 20, EARN_GOAL = 10, EARN_GIFT = 10, EARN_DAY = 15 };
 int level_now(const level_t *l);
 unsigned level_part(const level_t *l);           /* how much of the next level is there, 0..100 */
 age_t level_age(const level_t *l);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12
+
+![Morning rain, a sunny day, an evening gift and a night with stars](pictures/day.png)
+
+- **Day and night.** A window shows the sun, the moon and the weather, and the room changes colour from morning to night.
+- **Little surprises.** Now and then the pet finds a flower, dances, meets a butterfly or fireflies, puts up an umbrella in the rain, plays in the snow, yawns when it's late, or brings you a present.
+
 ## 0.11
 
 A tidy-up on the way to 1.0. Removed:
