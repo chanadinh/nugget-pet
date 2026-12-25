@@ -23,9 +23,9 @@ The screen always shows what each button does. **Hold red for 6 seconds to switc
 
 | Group | What's in it |
 |---|---|
-| **Pet** | Character, outfit, secret phrase |
+| **Pet** | Character, outfit, your photos if you added any, secret phrase |
 | **Sound** | Radio, where it plays (speaker or headphones), volume, voice recorder |
-| **Extras** | Alarm, game, light colour |
+| **Extras** | Alarm, steps, game, light colour |
 | **Device** | Language, stats, how to switch off |
 
 Gray jumps to the next group, except on the volume, where it means quieter. Yellow and blue move through the rows and on into the next group. An arrow means the row opens another page. Settings opens where you left it, until the board is switched off. The bottom line shows the pet's Wi-Fi name and address.
@@ -53,9 +53,12 @@ It remembers everything when switched off.
 | Talking to it | 8, or 2 when repeated right away |
 | Making it better when it's sick | 20 |
 | Each new day together | 15 |
+| Every 200 steps | 1 |
+| Reaching the step goal | 10 |
 
-- A level takes **70 points**, and at most **100 points a day** count. The limit starts again at midnight, so it needs the right date.
-- It's a **baby** at first, a **child** from level 5 and **grown up** from level 15. The highest level is 99.
+- A level takes **70 points**, and at most **200 points a day** count. After that, caring for it shows "XP full today". The limit starts again at midnight, so it needs the right date.
+- Feeding only works, and only earns points, while food is below 90.
+- It's a **baby** at first, a **child** from level 5 and **grown up** from level 15. The highest level is 120.
 - If it grows while it's asleep, it waits and evolves after waking up.
 - A pet from version 0.6 keeps its age: a child starts at level 5, a grown-up one at level 15. From older versions it starts as a baby at level 1. Love and settings stay.
 
@@ -63,26 +66,52 @@ The numbers are in `display/pet.h` (`LEVEL_…`, `EARN_…`). To see it evolve w
 
 ### Outfits
 
-Levels unlock things to wear. Open **Settings > Pet > Outfit** and use yellow and blue to look through them; what you see is what it wears. Locked ones are dark shapes with the level they need.
+Levels unlock 112 things to wear, a new one at almost every level. Open **Settings > Pet > Outfit** and use yellow and blue to look through them. Green (**Wear**) puts one on. Locked ones are dark shapes with the level they need.
 
-| Level | Outfit | Level | Outfit |
-|---|---|---|---|
-| 2 | Santa hat | 16 | Lilac áo dài |
-| 3 | Pink ears | 18 | Nón lá |
-| 4 | Satin dress | 20 | Beach day |
-| 6 | Sunglasses | 22 | Hanfu |
-| 7 | Blossom dress | 25 | Wizard hat |
-| 8 | Mint dress | 28 | White fur coat |
-| 10 | Flower crown | 32 | Angel wings |
-| 12 | Floral dress | 36 | Lace veil |
-| 14 | Headphones | 40 | Gold crown |
+They come in four kinds, and the rarer ones need higher levels:
 
-- The princess changes into the dresses. The gold nugget gets something that matches, such as the ears, a bag or a scarf.
+**Common, levels 2 to 41**
+
+![38 common outfits](../pictures/outfits_common.png)
+
+**Rare, levels 42 to 78**
+
+![37 rare outfits](../pictures/outfits_rare.png)
+
+**Very rare, levels 79 to 102**
+
+![24 very rare outfits](../pictures/outfits_very_rare.png)
+
+**Legendary, levels 103 to 115**
+
+![13 legendary outfits](../pictures/outfits_legendary.png)
+
+- The princess changes into the dresses. The gold nugget gets something that matches, such as a hat, a bag or a scarf.
 - A new outfit is put on right away. Press any button to skip the show.
 - A pet that already has a higher level has all the outfits up to it.
+- **From version 0.9 or older:** many of the first 18 outfits now need a higher level, so some of them lock again until the pet gets there.
 - A new pet after a star starts without any.
 
 The levels are in `display/pet.c` (`outfit_level`), the drawings in `gen_art.py`. To see the show without changing anything, send `U` to the display chip's USB port from any serial terminal; each time brings the next outfit.
+
+### Steps
+
+Carry the board with you while it's on, and it counts your steps. **Settings > Extras > Steps** shows today and the six days before. Green changes the goal: 3,000, 6,000, 8,000 or 10,000.
+
+- Every **200 steps** earn a point, every 1,000 make it happier, and reaching the goal earns 10 more points.
+- It starts counting after eight regular steps, so picking the board up or shaking it doesn't count.
+
+### Your own photos
+
+There's a photo album for your own pictures. It appears in Settings once you've built the firmware with some:
+
+1. Put `.jpg` files in `apps/nuggetpet/photos/`, and short `.mp4` films in `apps/nuggetpet/films/` if you like.
+2. In `apps/nuggetpet`, run `pip install pillow av`, then `python3 gen_photos.py`.
+3. Build and flash as usual.
+
+Then open **Settings > Pet > Your photos**. Yellow and blue go through them, red goes back, and holding the board sideways turns them. A file name that ends in a dash and an outfit's code name, like `7-satin.jpg`, also puts the photo behind that outfit's **Photo** button. The code names are in `display/pet.h`.
+
+There's room for about 30 photos at roughly 16 KB each. The build stops if they don't fit. Your photos stay on your computer, because Git ignores them. They are inside the `.uf2` file you build, though, so don't share that file.
 
 ### Getting sick, dying and starting again
 

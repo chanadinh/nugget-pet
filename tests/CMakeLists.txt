@@ -176,3 +176,5 @@ fwog_add_cpu_test(test_bl_update display
 # The nugget pet's rules: plain C, no hardware.
 fwog_add_test(test_pet ${BSP}/../apps/nuggetpet/display/pet.c)
 target_include_directories(test_pet PRIVATE ${BSP}/../apps/nuggetpet/display)
+fwog_add_test(test_steps ${BSP}/../apps/nuggetpet/display/steps.c)
+target_include_directories(test_steps PRIVATE ${BSP}/../apps/nuggetpet/display)

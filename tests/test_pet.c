@@ -106,7 +106,8 @@ static void test_levels_have_a_daily_limit(void) {
     ASSERT_EQ(level_now(&l), 1);
     for (int i = 0; i < 500; i++) ups += level_earn(&l, EARN_HUG, 9000);
     ASSERT_EQ(l.points, LEVEL_A_DAY);
-    ASSERT_EQ(ups, 1);
+    ASSERT_EQ(ups, 2);
+    ASSERT_TRUE(level_full(&l, 9000) && !level_full(&l, 9001));      /* a new day, and it can earn again */
     (void)level_earn(&l, EARN_FEED, 9001);
     ASSERT_EQ(l.points, LEVEL_A_DAY + EARN_FEED);
 }
@@ -119,8 +120,8 @@ static void test_it_grows_up_with_its_level(void) {
         if (!child && level_age(&l) == AGE_CHILD) child = d;
         if (!grown && level_age(&l) == AGE_GROWN) grown = d;
     }
-    ASSERT_EQ(child, 3);
-    ASSERT_EQ(grown, 10);
+    ASSERT_EQ(child, 2);
+    ASSERT_EQ(grown, 5);
     ASSERT_EQ(level_now(&l), LEVEL_MOST);
     ASSERT_EQ(level_part(&l), 100);
 }
@@ -140,10 +141,16 @@ static void test_every_outfit_comes_once(void) {
     for (int l = 2; l <= LEVEL_MOST; l++) got[outfit_new(l - 1, l)]++;
     for (int i = OUTFIT_NONE + 1; i < OUTFITS; i++) {
         ASSERT_EQ(got[i], 1);
-        ASSERT_TRUE(outfit_level(i) > outfit_level(i - 1));
         ASSERT_TRUE(outfit_level(i) != LEVEL_CHILD && outfit_level(i) != LEVEL_GROWN);    /* it evolves then */
     }
     ASSERT_EQ(outfit_new(1, LEVEL_MOST), OUTFIT_CROWN);          /* several at once: the last one */
+    int o = OUTFIT_NONE, seen = 0, rarity = 0;
+    while ((o = outfit_next(o, 1)) != OUTFIT_NONE && seen < 1000) {     /* rarer ones come later */
+        ASSERT_TRUE((int)outfit_rarity(o) >= rarity);
+        rarity = (int)outfit_rarity(o);
+        seen++;
+    }
+    ASSERT_EQ(seen, OUTFITS - 1);
 }
 
 static void test_a_new_pet_has_no_outfit(void) {

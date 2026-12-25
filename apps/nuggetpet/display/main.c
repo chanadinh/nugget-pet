@@ -16,6 +16,7 @@
 #include "battery.h"
 #include "learn.h"
 #include "stats.h"
+#include "steps.h"
 #include "hardware/adc.h"
 #include <malloc.h>
 #include "clip.h"
@@ -39,6 +40,12 @@
 #include "motion.h"
 #include "game.h"
 #include "looks.h"
+#if __has_include("photos.h")
+#include "jpeg.h"
+#include "photos.h"              /* your own pictures: gen_photos.py makes it, and Git ignores it */
+#else
+#define PHOTOS 0
+#endif
 
 FWOG_POWER_DEFAULT();
 
@@ -47,7 +54,7 @@ FWOG_POWER_DEFAULT();
 #define INK   RGB(50, 20, 10)
 
 /* The phone page knows these numbers. ON_MORE and ON_EXTRA are no longer used. */
-typedef enum { ON_WELCOME, ON_PET, ON_SETTINGS, ON_MORE, ON_NOTE, ON_VOICE, ON_LETTER, ON_EXTRA, ON_ALARM_SET, ON_ALARM, ON_RADIO = SCREEN_GAME + 1, ON_STATS = SCREEN_STATS, ON_KNOWN, ON_LOW, ON_WEAR } screen_t;
+typedef enum { ON_WELCOME, ON_PET, ON_SETTINGS, ON_MORE, ON_NOTE, ON_VOICE, ON_LETTER, ON_EXTRA, ON_ALARM_SET, ON_ALARM, ON_RADIO = SCREEN_GAME + 1, ON_STATS = SCREEN_STATS, ON_KNOWN, ON_LOW, ON_WEAR, ON_PHOTO, ON_STEPS } screen_t;
 
 static pet_t pet;
 static screen_t screen = ON_WELCOME;
@@ -233,8 +240,14 @@ static uint16_t blend(uint16_t bg, uint16_t fg, unsigned a15) {
     return (uint16_t)(c | c >> 16);
 }
 
-static unsigned alpha_at(const art_t *p, unsigned i) {
-    return i & 1u ? p->alpha[i >> 1] >> 4 : p->alpha[i >> 1] & 15u;
+/* One pixel: how solid it is, 0..15, and its colour when it is there at all. Pictures are in squares of 4 x 4. */
+static inline unsigned art_at(const art_t *p, unsigned x, unsigned y, uint16_t *color) {
+    if (!p->tile) { const unsigned i = y * p->w + x; return i & 1u ? p->data[i >> 1] >> 4 : p->data[i >> 1] & 15u; }
+    const unsigned at = p->tile[(y >> 2) * ((p->w + 3u) >> 2) + (x >> 2)], i = (y & 3u) << 2 | (x & 3u);
+    if (at == 0xFFFFu) return 0;
+    const uint8_t *d = p->data + (at & 0x7FFFu);
+    *color = p->palette[d[i]];
+    return at & 0x8000u ? 15u : i & 1u ? d[16u + (i >> 1)] >> 4 : d[16u + (i >> 1)] & 15u;
 }
 
 /* Straight to the screen, on a plain background. */
@@ -245,8 +258,9 @@ static void put(int id, unsigned x, unsigned y, uint16_t fg, uint16_t bg) {
     const art_t *p = &art[id];
     for (unsigned j = 0; j < p->h; j++) {
         for (unsigned i = 0; i < p->w; i++) {
-            const unsigned k = j * p->w + i;
-            row[i] = blend(bg, p->index ? p->palette[p->index[k]] : fg, alpha_at(p, k));
+            uint16_t c = fg;
+            const unsigned a = art_at(p, i, j, &c);
+            row[i] = blend(bg, c, a);
         }
         st7789_set_window((uint16_t)x, (uint16_t)(y + j), p->w, 1);
         st7789_blit(row, p->w);
@@ -323,13 +337,13 @@ static void stamp(int id, int cx, int bottom, int dw, int dh) {
     const uint32_t sx = ((uint32_t)p->w << 16) / (uint32_t)dw, sy = ((uint32_t)p->h << 16) / (uint32_t)dh;
     for (int y = 0; y < dh; y++) {
         if (y0 + y < 0 || y0 + y >= SCENE_H) continue;
-        const unsigned src = (unsigned)(((uint32_t)y * sy) >> 16) * p->w;
+        const unsigned src = (unsigned)(((uint32_t)y * sy) >> 16);
         uint16_t *dst = &scene[(y0 + y) * SCENE_W];
         for (int x = 0; x < dw; x++) {
             if (x0 + x < 0 || x0 + x >= SCENE_W) continue;
-            const unsigned k = src + (unsigned)(((uint32_t)x * sx) >> 16);
-            const unsigned a = alpha_at(p, k);
-            if (a) dst[x0 + x] = blend(dst[x0 + x], p->palette[p->index[k]], a);
+            uint16_t c = 0;
+            const unsigned a = art_at(p, (unsigned)(((uint32_t)x * sx) >> 16), src, &c);
+            if (a) dst[x0 + x] = blend(dst[x0 + x], c, a);
         }
     }
 }
@@ -361,26 +375,123 @@ static const wear_t wardrobe[OUTFITS] = {
     [OUTFIT_HANFU] = { { "Cổ trang", "Hanfu" }, LOOK_HANFU, { -1, ART_W_N_HANFU }, { { 0, 0, 100 }, { ON_NUG_HANFU_X, ON_NUG_HANFU_Y, 100 } }, false },
     [OUTFIT_WIZARD] = { { "Mũ phù thủy", "Wizard hat" }, -1, { ART_W_WIZARD, ART_W_WIZARD }, { { 14, -25, 96 }, { 12, -26, 100 } }, false },
     [OUTFIT_SHANGHAI] = { { "Áo lông trắng", "White fur coat" }, LOOK_SHANGHAI, { -1, ART_W_N_SHANGHAI }, { { 0, 0, 100 }, { ON_NUG_SHANGHAI_X, ON_NUG_SHANGHAI_Y, 100 } }, false },
-    [OUTFIT_WINGS] = { { "Cánh thiên thần", "Angel wings" }, -1, { ART_W_WINGS, ART_W_WINGS }, { { -18, 54, 100 }, { -22, 8, 106 } }, true },
+    [OUTFIT_WINGS] = { { "Cánh thiên thần", "Angel wings" }, LOOK_ANGEL, { ART_W_WINGS, ART_W_WINGS }, { { -18, 28, 100 }, { -23, 7, 106 } }, true },
     [OUTFIT_LACE] = { { "Khăn voan ren", "Lace veil" }, LOOK_LACE, { -1, ART_W_N_LACE }, { { 0, 0, 100 }, { ON_NUG_LACE_X, ON_NUG_LACE_Y, 100 } }, false },
     [OUTFIT_CROWN] = { { "Vương miện", "Gold crown" }, -1, { ART_W_CROWN, ART_W_CROWN }, { { 32, -13, 100 }, { 32, -12, 100 } }, false },
+    [OUTFIT_BEAR] = { { "Áo gấu nhỏ", "Teddy top" }, LOOK_BEAR, { -1, ART_W_N_BEAR }, { { 0, 0, 100 }, { ON_NUG_BEAR_X, ON_NUG_BEAR_Y, 100 } }, false },
+    [OUTFIT_BUNNY] = { { "Mũ tai thỏ", "Bunny hat" }, -1, { ART_W_BUNNY, ART_W_BUNNY }, { { 12, -18, 100 }, { 12, -18, 100 } }, false },
+    [OUTFIT_RUFFLE] = { { "Đầm ren bèo", "Ruffle dress" }, LOOK_RUFFLE, { -1, ART_W_N_RUFFLE }, { { 0, 0, 100 }, { ON_NUG_RUFFLE_X, ON_NUG_RUFFLE_Y, 100 } }, false },
+    [OUTFIT_PALM] = { { "Đầm đi dạo", "Straw bag dress" }, LOOK_PALM, { -1, ART_W_N_PALM }, { { 0, 0, 100 }, { ON_NUG_PALM_X, ON_NUG_PALM_Y, 100 } }, false },
+    [OUTFIT_BRONZE] = { { "Đầm nâu satin", "Bronze dress" }, LOOK_BRONZE, { -1, ART_W_N_BRONZE }, { { 0, 0, 100 }, { ON_NUG_BRONZE_X, ON_NUG_BRONZE_Y, 100 } }, false },
+    [OUTFIT_ROSE] = { { "Áo hồng trễ vai", "Pink top" }, LOOK_ROSE, { -1, ART_W_N_ROSE }, { { 0, 0, 100 }, { ON_NUG_ROSE_X, ON_NUG_ROSE_Y, 100 } }, false },
+    [OUTFIT_NOIR] = { { "Đầm ren đen", "Black lace dress" }, LOOK_NOIR, { -1, ART_W_N_NOIR }, { { 0, 0, 100 }, { ON_NUG_NOIR_X, ON_NUG_NOIR_Y, 100 } }, false },
+    [OUTFIT_ORCHID] = { { "Áo yếm hoa lan", "Orchid top" }, LOOK_ORCHID, { -1, ART_W_N_ORCHID }, { { 0, 0, 100 }, { ON_NUG_ORCHID_X, ON_NUG_ORCHID_Y, 100 } }, false },
+    [OUTFIT_CAT] = { { "Mèo đen", "Black cat" }, LOOK_CAT, { -1, ART_W_N_CAT }, { { 0, 0, 100 }, { ON_NUG_CAT_X, ON_NUG_CAT_Y, 100 } }, false },
+    [OUTFIT_COZY] = { { "Dạo phố", "City walk" }, LOOK_COZY, { -1, ART_W_N_COZY }, { { 0, 0, 100 }, { ON_NUG_COZY_X, ON_NUG_COZY_Y, 100 } }, false },
+    [OUTFIT_NAVY] = { { "Đầm hoa xanh đậm", "Navy flower dress" }, LOOK_NAVY, { -1, ART_W_N_NAVY }, { { 0, 0, 100 }, { ON_NUG_NAVY_X, ON_NUG_NAVY_Y, 100 } }, false },
+    [OUTFIT_TET] = { { "Áo dài hồng", "Pink áo dài" }, LOOK_TET, { -1, ART_W_N_TET }, { { 0, 0, 100 }, { ON_NUG_TET_X, ON_NUG_TET_Y, 100 } }, false },
+    [OUTFIT_JADE] = { { "Áo dài xanh", "Green áo dài" }, LOOK_JADE, { -1, ART_W_N_JADE }, { { 0, 0, 100 }, { ON_NUG_JADE_X, ON_NUG_JADE_Y, 100 } }, false },
+    [OUTFIT_DOTS] = { { "Chấm bi", "Polka dots" }, LOOK_DOTS, { -1, ART_W_N_DOTS }, { { 0, 0, 100 }, { ON_NUG_DOTS_X, ON_NUG_DOTS_Y, 100 } }, false },
+    [OUTFIT_GRAD] = { { "Tốt nghiệp", "Graduation" }, LOOK_GRAD, { -1, ART_W_N_GRAD }, { { 0, 0, 100 }, { ON_NUG_GRAD_X, ON_NUG_GRAD_Y, 100 } }, false },
+    [OUTFIT_CRUISE] = { { "Du thuyền", "Cruise" }, LOOK_CRUISE, { -1, ART_W_N_CRUISE }, { { 0, 0, 100 }, { ON_NUG_CRUISE_X, ON_NUG_CRUISE_Y, 100 } }, false },
+    [OUTFIT_NHATBINH] = { { "Áo Nhật bình", "Áo Nhật bình" }, LOOK_NHATBINH, { -1, ART_W_N_NHATBINH }, { { 0, 0, 100 }, { ON_NUG_NHATBINH_X, ON_NUG_NHATBINH_Y, 100 } }, false },
+    [OUTFIT_SCHOOL] = { { "Áo dài trắng", "White áo dài" }, LOOK_SCHOOL, { -1, ART_W_N_SCHOOL }, { { 0, 0, 100 }, { ON_NUG_SCHOOL_X, ON_NUG_SCHOOL_Y, 100 } }, false },
+    [OUTFIT_PAJAMA] = { { "Đồ ngủ", "Pajamas" }, LOOK_PAJAMA, { -1, ART_W_N_PAJAMA }, { { 0, 0, 100 }, { ON_NUG_PAJAMA_X, ON_NUG_PAJAMA_Y, 100 } }, false },
+    [OUTFIT_CHOIR] = { { "Ca đoàn", "Choir robe" }, LOOK_CHOIR, { -1, ART_W_N_CHOIR }, { { 0, 0, 100 }, { ON_NUG_CHOIR_X, ON_NUG_CHOIR_Y, 100 } }, false },
+    [OUTFIT_PURPLE] = { { "Tóc tím", "Purple hair" }, LOOK_PURPLE, { -1, ART_W_N_PURPLE }, { { 0, 0, 100 }, { ON_NUG_PURPLE_X, ON_NUG_PURPLE_Y, 100 } }, false },
+    [OUTFIT_NIGHT] = { { "Công chúa đêm", "Night princess" }, LOOK_NIGHT, { -1, ART_W_N_NIGHT }, { { 0, 0, 100 }, { ON_NUG_NIGHT_X, ON_NUG_NIGHT_Y, 100 } }, false },
+    [OUTFIT_QIPAO] = { { "Sườn xám xanh", "Mint qipao" }, LOOK_QIPAO, { -1, ART_W_N_QIPAO }, { { 0, 0, 100 }, { ON_NUG_QIPAO_X, ON_NUG_QIPAO_Y, 100 } }, false },
+    [OUTFIT_TRENCH] = { { "Áo măng tô", "Trench coat" }, LOOK_TRENCH, { -1, ART_W_N_TRENCH }, { { 0, 0, 100 }, { ON_NUG_TRENCH_X, ON_NUG_TRENCH_Y, 100 } }, false },
+    [OUTFIT_RED] = { { "Đầm đỏ", "Red dress" }, LOOK_RED, { -1, ART_W_N_RED }, { { 0, 0, 100 }, { ON_NUG_RED_X, ON_NUG_RED_Y, 100 } }, false },
+    [OUTFIT_PARADE] = { { "Đi xem diễu binh", "Parade day" }, LOOK_PARADE, { -1, ART_W_N_PARADE }, { { 0, 0, 100 }, { ON_NUG_PARADE_X, ON_NUG_PARADE_Y, 100 } }, false },
+    [OUTFIT_SHELL] = { { "Vòng vỏ sò", "Seashells" }, LOOK_SHELL, { -1, ART_W_N_SHELL }, { { 0, 0, 100 }, { ON_NUG_SHELL_X, ON_NUG_SHELL_Y, 100 } }, false },
+    [OUTFIT_BERET] = { { "Mũ nồi trắng", "White beret" }, LOOK_BERET, { -1, ART_W_N_BERET }, { { 0, 0, 100 }, { ON_NUG_BERET_X, ON_NUG_BERET_Y, 100 } }, false },
+    [OUTFIT_DINO] = { { "Khủng long", "Dino park" }, LOOK_DINO, { -1, ART_W_N_DINO }, { { 0, 0, 100 }, { ON_NUG_DINO_X, ON_NUG_DINO_Y, 100 } }, false },
+    [OUTFIT_OFFICE] = { { "Sơ mi trắng", "White shirt" }, LOOK_OFFICE, { -1, ART_W_N_OFFICE }, { { 0, 0, 100 }, { ON_NUG_OFFICE_X, ON_NUG_OFFICE_Y, 100 } }, false },
+    [OUTFIT_CALL] = { { "Gọi video", "Video call" }, LOOK_CALL, { -1, ART_W_N_CALL }, { { 0, 0, 100 }, { ON_NUG_CALL_X, ON_NUG_CALL_Y, 100 } }, false },
+    [OUTFIT_BDAY] = { { "Hoa sinh nhật", "Birthday roses" }, LOOK_BDAY, { -1, ART_W_N_BDAY }, { { 0, 0, 100 }, { ON_NUG_BDAY_X, ON_NUG_BDAY_Y, 100 } }, false },
+    [OUTFIT_GALLERY] = { { "Phòng tranh", "Gallery night" }, LOOK_GALLERY, { -1, ART_W_N_GALLERY }, { { 0, 0, 100 }, { ON_NUG_GALLERY_X, ON_NUG_GALLERY_Y, 100 } }, false },
+    [OUTFIT_PILATES] = { { "Tập Pilates", "Pilates" }, LOOK_PILATES, { -1, ART_W_N_PILATES }, { { 0, 0, 100 }, { ON_NUG_PILATES_X, ON_NUG_PILATES_Y, 100 } }, false },
+    [OUTFIT_LEATHER] = { { "Đồ da đen", "Black leather" }, LOOK_LEATHER, { -1, ART_W_N_LEATHER }, { { 0, 0, 100 }, { ON_NUG_LEATHER_X, ON_NUG_LEATHER_Y, 100 } }, false },
+    [OUTFIT_PIANO] = { { "Đàn piano", "Piano" }, LOOK_PIANO, { -1, ART_W_N_PIANO }, { { 0, 0, 100 }, { ON_NUG_PIANO_X, ON_NUG_PIANO_Y, 100 } }, false },
+    [OUTFIT_SWAN] = { { "Tay phồng trắng", "Puff sleeves" }, LOOK_SWAN, { -1, ART_W_N_SWAN }, { { 0, 0, 100 }, { ON_NUG_SWAN_X, ON_NUG_SWAN_Y, 100 } }, false },
+    [OUTFIT_DEER] = { { "Tuần lộc Noel", "Reindeer" }, LOOK_DEER, { -1, ART_W_N_DEER }, { { 0, 0, 100 }, { ON_NUG_DEER_X, ON_NUG_DEER_Y, 100 } }, false },
+    [OUTFIT_BLONDE] = { { "Tóc vàng", "Blonde hair" }, LOOK_BLONDE, { -1, ART_W_N_BLONDE }, { { 0, 0, 100 }, { ON_NUG_BLONDE_X, ON_NUG_BLONDE_Y, 100 } }, false },
+    [OUTFIT_LEOPARD] = { { "Áo da báo", "Leopard shirt" }, LOOK_LEOPARD, { -1, ART_W_N_LEOPARD }, { { 0, 0, 100 }, { ON_NUG_LEOPARD_X, ON_NUG_LEOPARD_Y, 100 } }, false },
+    [OUTFIT_BUTTERFLY] = { { "Bướm và hoa", "Butterfly" }, LOOK_BUTTERFLY, { -1, ART_W_N_BUTTERFLY }, { { 0, 0, 100 }, { ON_NUG_BUTTERFLY_X, ON_NUG_BUTTERFLY_Y, 100 } }, false },
+    [OUTFIT_ROBE] = { { "Áo choàng tắm", "Bathrobe" }, LOOK_ROBE, { -1, ART_W_N_ROBE }, { { 0, 0, 100 }, { ON_NUG_ROBE_X, ON_NUG_ROBE_Y, 100 } }, false },
+    [OUTFIT_SPICY] = { { "Lẩu Thái", "Tom yum night" }, LOOK_SPICY, { -1, ART_W_N_SPICY }, { { 0, 0, 100 }, { ON_NUG_SPICY_X, ON_NUG_SPICY_Y, 100 } }, false },
+    [OUTFIT_REDHAIR] = { { "Tóc đỏ", "Red hair" }, LOOK_REDHAIR, { -1, ART_W_N_REDHAIR }, { { 0, 0, 100 }, { ON_NUG_REDHAIR_X, ON_NUG_REDHAIR_Y, 100 } }, false },
+    [OUTFIT_JEWEL] = { { "Thác nước", "Waterfall" }, LOOK_JEWEL, { -1, ART_W_N_JEWEL }, { { 0, 0, 100 }, { ON_NUG_JEWEL_X, ON_NUG_JEWEL_Y, 100 } }, false },
+    [OUTFIT_SHAWL] = { { "Khăn choàng trắng", "White shawl" }, LOOK_SHAWL, { -1, ART_W_N_SHAWL }, { { 0, 0, 100 }, { ON_NUG_SHAWL_X, ON_NUG_SHAWL_Y, 100 } }, false },
+    [OUTFIT_VARSITY] = { { "Áo varsity", "Varsity jacket" }, LOOK_VARSITY, { -1, ART_W_N_VARSITY }, { { 0, 0, 100 }, { ON_NUG_VARSITY_X, ON_NUG_VARSITY_Y, 100 } }, false },
+    [OUTFIT_KITTY] = { { "Ôm mèo", "Kitten cuddle" }, LOOK_KITTY, { -1, ART_W_N_KITTY }, { { 0, 0, 100 }, { ON_NUG_KITTY_X, ON_NUG_KITTY_Y, 100 } }, false },
+    [OUTFIT_MARKET] = { { "Đi siêu thị", "Supermarket" }, LOOK_MARKET, { -1, ART_W_N_MARKET }, { { 0, 0, 100 }, { ON_NUG_MARKET_X, ON_NUG_MARKET_Y, 100 } }, false },
+    [OUTFIT_SCARF] = { { "Khăn đỏ", "Red scarf" }, LOOK_SCARF, { -1, ART_W_N_SCARF }, { { 0, 0, 100 }, { ON_NUG_SCARF_X, ON_NUG_SCARF_Y, 100 } }, false },
+    [OUTFIT_KHANRAN] = { { "Khăn rằn", "Checked scarf" }, LOOK_KHANRAN, { -1, ART_W_N_KHANRAN }, { { 0, 0, 100 }, { ON_NUG_KHANRAN_X, ON_NUG_KHANRAN_Y, 100 } }, false },
+    [OUTFIT_PALO] = { { "Áo nỉ rộng", "Big sweatshirt" }, LOOK_PALO, { -1, ART_W_N_PALO }, { { 0, 0, 100 }, { ON_NUG_PALO_X, ON_NUG_PALO_Y, 100 } }, false },
+    [OUTFIT_CREAM] = { { "Áo hai dây kem", "Cream top" }, LOOK_CREAM, { -1, ART_W_N_CREAM }, { { 0, 0, 100 }, { ON_NUG_CREAM_X, ON_NUG_CREAM_Y, 100 } }, false },
+    [OUTFIT_RAINBOW] = { { "Áo cầu vồng", "Rainbow tee" }, LOOK_RAINBOW, { -1, ART_W_N_RAINBOW }, { { 0, 0, 100 }, { ON_NUG_RAINBOW_X, ON_NUG_RAINBOW_Y, 100 } }, false },
+    [OUTFIT_PLAID] = { { "Đồng phục", "School uniform" }, LOOK_PLAID, { -1, ART_W_N_PLAID }, { { 0, 0, 100 }, { ON_NUG_PLAID_X, ON_NUG_PLAID_Y, 100 } }, false },
+    [OUTFIT_COCO] = { { "Áo trái dừa", "Coconut tee" }, LOOK_COCO, { -1, ART_W_N_COCO }, { { 0, 0, 100 }, { ON_NUG_COCO_X, ON_NUG_COCO_Y, 100 } }, false },
+    [OUTFIT_STRIPES] = { { "Sơ mi sọc", "Striped shirt" }, LOOK_STRIPES, { -1, ART_W_N_STRIPES }, { { 0, 0, 100 }, { ON_NUG_STRIPES_X, ON_NUG_STRIPES_Y, 100 } }, false },
+    [OUTFIT_SHORTHAIR] = { { "Tóc ngắn", "Short hair" }, LOOK_SHORTHAIR, { -1, ART_W_N_SHORTHAIR }, { { 0, 0, 100 }, { ON_NUG_SHORTHAIR_X, ON_NUG_SHORTHAIR_Y, 100 } }, false },
+    [OUTFIT_UMBRELLA] = { { "Ô tím", "Purple umbrella" }, LOOK_UMBRELLA, { -1, ART_W_N_UMBRELLA }, { { 0, 0, 100 }, { ON_NUG_UMBRELLA_X, ON_NUG_UMBRELLA_Y, 100 } }, false },
+    [OUTFIT_STRAW] = { { "Mũ cói", "Straw hat" }, LOOK_STRAW, { -1, ART_W_N_STRAW }, { { 0, 0, 100 }, { ON_NUG_STRAW_X, ON_NUG_STRAW_Y, 100 } }, false },
+    [OUTFIT_SILK] = { { "Khăn lụa", "Silk scarf" }, LOOK_SILK, { -1, ART_W_N_SILK }, { { 0, 0, 100 }, { ON_NUG_SILK_X, ON_NUG_SILK_Y, 100 } }, false },
+    [OUTFIT_TEADRESS] = { { "Váy hoa hồng", "Pink flower dress" }, LOOK_TEADRESS, { -1, ART_W_N_TEADRESS }, { { 0, 0, 100 }, { ON_NUG_TEADRESS_X, ON_NUG_TEADRESS_Y, 100 } }, false },
+    [OUTFIT_CHURCH] = { { "Đi lễ", "Church day" }, LOOK_CHURCH, { -1, ART_W_N_CHURCH }, { { 0, 0, 100 }, { ON_NUG_CHURCH_X, ON_NUG_CHURCH_Y, 100 } }, false },
+    [OUTFIT_FURSCARF] = { { "Áo da khăn lông", "Leather and fur" }, LOOK_FURSCARF, { -1, ART_W_N_FURSCARF }, { { 0, 0, 100 }, { ON_NUG_FURSCARF_X, ON_NUG_FURSCARF_Y, 100 } }, false },
+    [OUTFIT_GREY] = { { "Đồ xám", "Cozy grey" }, LOOK_GREY, { -1, ART_W_N_GREY }, { { 0, 0, 100 }, { ON_NUG_GREY_X, ON_NUG_GREY_Y, 100 } }, false },
+    [OUTFIT_COCOA] = { { "Váy nâu ren", "Brown lace dress" }, LOOK_COCOA, { -1, ART_W_N_COCOA }, { { 0, 0, 100 }, { ON_NUG_COCOA_X, ON_NUG_COCOA_Y, 100 } }, false },
+    [OUTFIT_NEWSBOY] = { { "Mũ da", "Leather cap" }, LOOK_NEWSBOY, { -1, ART_W_N_NEWSBOY }, { { 0, 0, 100 }, { ON_NUG_NEWSBOY_X, ON_NUG_NEWSBOY_Y, 100 } }, false },
+    [OUTFIT_EARMUFFS] = { { "Bịt tai lông", "Fluffy earmuffs" }, LOOK_EARMUFFS, { -1, ART_W_N_EARMUFFS }, { { 0, 0, 100 }, { ON_NUG_EARMUFFS_X, ON_NUG_EARMUFFS_Y, 100 } }, false },
+    [OUTFIT_BOWS] = { { "Áo dài nơ trắng", "White bow áo dài" }, LOOK_BOWS, { -1, ART_W_N_BOWS }, { { 0, 0, 100 }, { ON_NUG_BOWS_X, ON_NUG_BOWS_Y, 100 } }, false },
+    [OUTFIT_WHARF] = { { "Dạo bến cảng", "Harbor walk" }, LOOK_WHARF, { -1, ART_W_N_WHARF }, { { 0, 0, 100 }, { ON_NUG_WHARF_X, ON_NUG_WHARF_Y, 100 } }, false },
+    [OUTFIT_DAISY] = { { "Váy hoa cúc", "Daisy skirt" }, LOOK_DAISY, { -1, ART_W_N_DAISY }, { { 0, 0, 100 }, { ON_NUG_DAISY_X, ON_NUG_DAISY_Y, 100 } }, false },
+    [OUTFIT_CITY] = { { "Đêm thành phố", "City night" }, LOOK_CITY, { -1, ART_W_N_CITY }, { { 0, 0, 100 }, { ON_NUG_CITY_X, ON_NUG_CITY_Y, 100 } }, false },
+    [OUTFIT_CORAL] = { { "Áo sọc cam", "Coral stripes" }, LOOK_CORAL, { -1, ART_W_N_CORAL }, { { 0, 0, 100 }, { ON_NUG_CORAL_X, ON_NUG_CORAL_Y, 100 } }, false },
+    [OUTFIT_EMBROID] = { { "Quần hoa thêu", "Flower denim" }, LOOK_EMBROID, { -1, ART_W_N_EMBROID }, { { 0, 0, 100 }, { ON_NUG_EMBROID_X, ON_NUG_EMBROID_Y, 100 } }, false },
+    [OUTFIT_TEAL] = { { "Tóc xanh túi đỏ", "Teal hair, red bag" }, LOOK_TEAL, { -1, ART_W_N_TEAL }, { { 0, 0, 100 }, { ON_NUG_TEAL_X, ON_NUG_TEAL_Y, 100 } }, false },
+    [OUTFIT_PINSTRIPE] = { { "Váy sọc navy", "Navy stripe dress" }, LOOK_PINSTRIPE, { -1, ART_W_N_PINSTRIPE }, { { 0, 0, 100 }, { ON_NUG_PINSTRIPE_X, ON_NUG_PINSTRIPE_Y, 100 } }, false },
+    [OUTFIT_GARDEN] = { { "Chân váy hoa", "Flower skirt" }, LOOK_GARDEN, { -1, ART_W_N_GARDEN }, { { 0, 0, 100 }, { ON_NUG_GARDEN_X, ON_NUG_GARDEN_Y, 100 } }, false },
+    [OUTFIT_THAI] = { { "Đồ Thái", "Thai dress" }, LOOK_THAI, { -1, ART_W_N_THAI }, { { 0, 0, 100 }, { ON_NUG_THAI_X, ON_NUG_THAI_Y, 100 } }, false },
+    [OUTFIT_LIGHTS] = { { "Phố đèn vàng", "Fairy lights" }, LOOK_LIGHTS, { -1, ART_W_N_LIGHTS }, { { 0, 0, 100 }, { ON_NUG_LIGHTS_X, ON_NUG_LIGHTS_Y, 100 } }, false },
+    [OUTFIT_DENIM] = { { "Áo khoác bò", "Denim jacket" }, LOOK_DENIM, { -1, ART_W_N_DENIM }, { { 0, 0, 100 }, { ON_NUG_DENIM_X, ON_NUG_DENIM_Y, 100 } }, false },
+    [OUTFIT_PICNIC] = { { "Dã ngoại", "Picnic day" }, LOOK_PICNIC, { -1, ART_W_N_PICNIC }, { { 0, 0, 100 }, { ON_NUG_PICNIC_X, ON_NUG_PICNIC_Y, 100 } }, false },
+    [OUTFIT_SWEATER] = { { "Áo len hồng", "Pink sweater" }, LOOK_SWEATER, { -1, ART_W_N_SWEATER }, { { 0, 0, 100 }, { ON_NUG_SWEATER_X, ON_NUG_SWEATER_Y, 100 } }, false },
+    [OUTFIT_OCEAN] = { { "Đầm xanh biển", "Ocean dress" }, LOOK_OCEAN, { -1, ART_W_N_OCEAN }, { { 0, 0, 100 }, { ON_NUG_OCEAN_X, ON_NUG_OCEAN_Y, 100 } }, false },
+    [OUTFIT_KNIT] = { { "Áo len gi-lê", "Cable knit vest" }, LOOK_KNIT, { -1, ART_W_N_KNIT }, { { 0, 0, 100 }, { ON_NUG_KNIT_X, ON_NUG_KNIT_Y, 100 } }, false },
+    [OUTFIT_SIAM] = { { "Đồ Thái xanh", "Blue Thai dress" }, LOOK_SIAM, { -1, ART_W_N_SIAM }, { { 0, 0, 100 }, { ON_NUG_SIAM_X, ON_NUG_SIAM_Y, 100 } }, false },
+    [OUTFIT_CROCHET] = { { "Đầm móc đi biển", "Crochet beach" }, LOOK_CROCHET, { -1, ART_W_N_CROCHET }, { { 0, 0, 100 }, { ON_NUG_CROCHET_X, ON_NUG_CROCHET_Y, 100 } }, false },
+    [OUTFIT_SILKPJ] = { { "Đồ ngủ chấm bi", "Dotted pajamas" }, LOOK_SILKPJ, { -1, ART_W_N_SILKPJ }, { { 0, 0, 100 }, { ON_NUG_SILKPJ_X, ON_NUG_SILKPJ_Y, 100 } }, false },
+    [OUTFIT_STORE] = { { "Quần sọc", "Striped trousers" }, LOOK_STORE, { -1, ART_W_N_STORE }, { { 0, 0, 100 }, { ON_NUG_STORE_X, ON_NUG_STORE_Y, 100 } }, false },
+    [OUTFIT_HEARTS] = { { "Áo len trái tim", "Heart sweater" }, LOOK_HEARTS, { -1, ART_W_N_HEARTS }, { { 0, 0, 100 }, { ON_NUG_HEARTS_X, ON_NUG_HEARTS_Y, 100 } }, false },
+    [OUTFIT_BOAT] = { { "Đi thuyền", "Boat trip" }, LOOK_BOAT, { -1, ART_W_N_BOAT }, { { 0, 0, 100 }, { ON_NUG_BOAT_X, ON_NUG_BOAT_Y, 100 } }, false },
+    [OUTFIT_LILY] = { { "Áo hoa ly", "Lily top" }, LOOK_LILY, { -1, ART_W_N_LILY }, { { 0, 0, 100 }, { ON_NUG_LILY_X, ON_NUG_LILY_Y, 100 } }, false },
+    [OUTFIT_RIBBON] = { { "Nơ chấm bi", "Dotted ribbon" }, LOOK_RIBBON, { -1, ART_W_N_RIBBON }, { { 0, 0, 100 }, { ON_NUG_RIBBON_X, ON_NUG_RIBBON_Y, 100 } }, false },
+    [OUTFIT_SUNHAT] = { { "Mũ cói ren", "Lace sun hat" }, LOOK_SUNHAT, { -1, ART_W_N_SUNHAT }, { { 0, 0, 100 }, { ON_NUG_SUNHAT_X, ON_NUG_SUNHAT_Y, 100 } }, false },
+    [OUTFIT_SNOWY] = { { "Khăn len trắng", "White scarf" }, LOOK_SNOWY, { -1, ART_W_N_SNOWY }, { { 0, 0, 100 }, { ON_NUG_SNOWY_X, ON_NUG_SNOWY_Y, 100 } }, false },
 };
 static life_t   life;
 static int      try_on = -1;             /* shown for now instead of what it really wears */
 static uint16_t light_color = WHITE;     /* what `white` turns it into */
 static int      wear_room = 148;         /* how tall it may be with a hat on */
-/* One row of one of her dresses. */
-static void look_row(const look_t *l, int pose, int y, uint8_t *color, uint8_t *alpha) {
-    const uint8_t *d = l->data + l->row[pose * LOOK_H + y];
-    for (int x = 0; x < LOOK_W;) {
-        const unsigned what = *d >> 6, n = (*d & 63u) + 1u;
-        d++;
-        if (x + (int)n > LOOK_W) return;
-        memset(alpha + x, what ? 15 : 0, n);
-        if (what == 1u) memset(color + x, *d++, n);
-        if (what >= 2u) { memcpy(color + x, d, n); d += n; }
-        if (what == 3u) { for (unsigned i = 0; i < n; i++) alpha[x + i] = i & 1u ? d[i >> 1] >> 4 : d[i >> 1] & 15u; d += (n + 1u) / 2u; }
-        x += (int)n;
+/* One row of one of her dresses: first what they share, then what is its own. */
+static void look_row(const look_t *l, int pose, int y, uint16_t *color, uint8_t *alpha) {
+    for (const look_t *from = &looks[LOOKS]; ; from = l) {
+        const uint8_t *d = from->data + from->row[pose * LOOK_H + y];
+        for (int x = 0; x < LOOK_W;) {
+            const unsigned what = *d >> 6, shared = !what && (*d & 32u), n = (*d & (what ? 63u : 31u)) + 1u;
+            d++;
+            if (x + (int)n > LOOK_W) return;
+            if (!shared) memset(alpha + x, what ? 15 : 0, n);
+            if (what == 1u) { for (unsigned i = 0; i < n; i++) color[x + i] = from->palette[*d]; d++; }
+            if (what >= 2u) { for (unsigned i = 0; i < n; i++) color[x + i] = from->palette[d[i]]; d += n; }
+            if (what == 3u) { for (unsigned i = 0; i < n; i++) alpha[x + i] = i & 1u ? d[i >> 1] >> 4 : d[i >> 1] & 15u; d += (n + 1u) / 2u; }
+            x += (int)n;
+        }
+        if (from == l) return;
     }
 }
 static int wearing(void) { return try_on >= 0 ? try_on : life.wear < OUTFITS ? life.wear : OUTFIT_NONE; }
@@ -390,6 +501,7 @@ static void stamp_her(int face, int cx, int bottom, float wide, float high, floa
     const wear_t *const on = &wardrobe[wearing()];
     const look_t *const look = !pet.nugget && on->look >= 0 && face >= ART_FACE_HAPPY && face < ART_FACE_HAPPY + 10 ? &looks[on->look] : NULL;
     const art_t *p = &art[face], *d = &art[ART_PACIFIER], *w = on->id[pet.nugget] >= 0 ? &art[on->id[pet.nugget]] : NULL;
+    const art_t *const front = pet.nugget && wearing() == OUTFIT_WINGS ? &art[ART_W_N_ANGEL] : NULL;         /* lace, over the nugget; the wings are behind it */
     const int wx = on->at[pet.nugget].x, wy = on->at[pet.nugget].y, size = on->at[pet.nugget].size;
     const int over = w && wy < 0 ? -wy : 0, beside = w && wx < 0 ? -wx : 0;         /* how far it sticks out of the picture */
     const age_t age = age_now();
@@ -416,8 +528,9 @@ static void stamp_her(int face, int cx, int bottom, float wide, float high, floa
         cy = bottom - (int)((body > foot ? body : foot) * head * high) - 2;
     }
     if (look) {                                              /* in a dress she sways instead of turning: then a row stays a row */
-        static uint8_t color[LOOK_W], alpha[LOOK_W];
-        const int reach = (int)((float)(LOOK_W / 2) * head * wide) + 1;
+        static uint16_t color[LOOK_W];
+        static uint8_t alpha[LOOK_W];
+        const int reach = (int)((float)(LOOK_W / 2 + beside) * head * wide) + 1;
         int is = -1;
         for (int v = 0; v < all; v++) {
             const int y = bottom - all + v;
@@ -427,13 +540,19 @@ static void stamp_her(int face, int cx, int bottom, float wide, float high, floa
             const int mid = cx - (int)(turn * (float)(v - all / 2));
             for (int x = -reach; x <= reach; x++) {
                 const int u = (x * (int)steps[v + above] >> 8) + LOOK_W / 2;
-                if (u < 0 || u >= LOOK_W || mid + x < 0 || mid + x >= SCENE_W) continue;
-                uint16_t c = look->palette[color[u]];
+                if (mid + x < 0 || mid + x >= SCENE_W) continue;
+                uint16_t c = 0;
+                if (w && on->behind && u >= wx && u - wx < w->w && is >= wy && is - wy < w->h) {      /* wings, behind the dress */
+                    const unsigned wa = art_at(w, (unsigned)(u - wx), (unsigned)(is - wy), &c);
+                    if (wa) dst[mid + x] = blend(dst[mid + x], white ? blend(c, light_color, white) : c, wa);
+                }
+                if (u < 0 || u >= LOOK_W) continue;
+                c = color[u];
                 if (alpha[u]) dst[mid + x] = blend(dst[mid + x], white ? blend(c, light_color, white) : c, alpha[u]);
                 const int du = u - (LOOK_W - d->w) / 2, dv = is - 63;
                 if (!dummy || age != AGE_BABY || du < 0 || du >= d->w || dv < 0 || dv >= d->h) continue;
-                const unsigned dk = (unsigned)(dv * d->w + du), da = alpha_at(d, dk);
-                if (da) dst[mid + x] = blend(dst[mid + x], d->palette[d->index[dk]], da);
+                const unsigned da = art_at(d, (unsigned)du, (unsigned)dv, &c);
+                if (da) dst[mid + x] = blend(dst[mid + x], c, da);
             }
         }
         return;
@@ -456,24 +575,28 @@ static void stamp_her(int face, int cx, int bottom, float wide, float high, floa
             if (w && u >= wx && row >= wy) {
                 const int du = size == 100 ? u - wx : (u - wx) * 100 / size, dv = size == 100 ? row - wy : (row - wy) * 100 / size;
                 if (du < w->w && dv < w->h) {
-                    const unsigned k = (unsigned)(dv * w->w + du);
-                    wa = alpha_at(w, k);
-                    if (wa) { worn = w->palette[w->index[k]]; if (white) worn = blend(worn, light_color, white); }
+                    wa = art_at(w, (unsigned)du, (unsigned)dv, &worn);
+                    if (wa && white) worn = blend(worn, light_color, white);
                 }
             }
             if (wa && on->behind) under = blend(under, worn, wa);
             if (u >= 0 && u < p->w && row >= 0) {
-                const unsigned k = (unsigned)(row * p->w + u), a = alpha_at(p, k);
-                if (a) under = blend(under, white ? blend(p->palette[p->index[k]], light_color, white) : p->palette[p->index[k]], a);
+                uint16_t c1 = 0;
+                const unsigned a = art_at(p, (unsigned)u, (unsigned)row, &c1);
+                if (a) under = blend(under, white ? blend(c1, light_color, white) : c1, a);
                 if (dummy && age == AGE_BABY) {
                     const int du = u - (p->w - d->w) / 2, dv = row - 63;
                     if (du >= 0 && du < d->w && dv >= 0 && dv < d->h) {
-                        const unsigned dk = (unsigned)(dv * d->w + du), da = alpha_at(d, dk);
-                        if (da) under = blend(under, d->palette[d->index[dk]], da);
+                        const unsigned da = art_at(d, (unsigned)du, (unsigned)dv, &c1);
+                        if (da) under = blend(under, c1, da);
                     }
                 }
             }
             if (wa && !on->behind) under = blend(under, worn, wa);
+            if (front && u >= ON_NUG_ANGEL_X && u - ON_NUG_ANGEL_X < front->w && row >= ON_NUG_ANGEL_Y && row - ON_NUG_ANGEL_Y < front->h) {
+                wa = art_at(front, (unsigned)(u - ON_NUG_ANGEL_X), (unsigned)(row - ON_NUG_ANGEL_Y), &worn);
+                if (wa) under = blend(under, white ? blend(worn, light_color, white) : worn, wa);
+            }
             dst[cx + x] = under;
         }
     }
@@ -506,6 +629,7 @@ static void read_clock(void) {
 /* How long it was switched off is only known once the clock is right again, which can take a while. */
 static uint32_t last_seen;                  /* from before it was switched on */
 static bool     away_known;                 /* and it has been counted */
+static steps_t steps;                    /* hers, not the pet's: a new pet leaves them alone */
 static uint32_t clock_seconds(void) { return (uint32_t)when_seconds(today.year, today.month, today.date, today.hour, today.min, today.sec); }
 static uint32_t seen_now(void) { return away_known && clock_ok ? clock_seconds() : last_seen; }
 
@@ -638,6 +762,7 @@ static void floaters(int id, uint32_t t, int count) {
 }
 
 static motion_t motion;
+static bool     motion_ok;
 
 /* Stars going round the head; half of them are behind it at any time. */
 static void dizzy_stars(int cx, int cy, uint32_t t, bool front) {
@@ -707,16 +832,17 @@ static void draw_song(uint32_t now) {
 /* A line along the bottom: glad for a while, or sick until it is better. */
 #define MISSED_MS 6000u
 static bool     longed;
-static uint32_t missed_at, better_at;
+static uint32_t missed_at, better_at, full_at;         /* full_at: cared for, but no more points today */
 static void centered(int y, const char *s, uint16_t c) { scene_text((SCENE_W + (int)text_width(s, s + strlen(s))) / 2, y, s, c); }
 static void draw_strip(uint32_t now) {
-    if (missed_at && now - missed_at >= MISSED_MS) missed_at = 0;
-    if (better_at && now - better_at >= MISSED_MS) better_at = 0;
-    if (grew_at && now - grew_at >= MISSED_MS) grew_at = 0;
+    uint32_t *const all[] = { &missed_at, &better_at, &grew_at, &full_at };
+    for (int i = 0; i < 4; i++)
+        if (*all[i] && (int32_t)(now - *all[i]) >= (int32_t)MISSED_MS) *all[i] = 0;    /* they can be 1 ms ahead */
     const char *const say = grew_at ? (level_age(&level) == AGE_GROWN ? (pet.english ? "All grown up! ♥" : "Lớn thật rồi! ♥") : pet.english ? "I'm bigger now! ♥" : "Lớn hơn rồi nè! ♥")
                           : better_at ? (pet.english ? "All better! ♥" : "Khỏe lại rồi! ♥")
                           : missed_at ? (pet.english ? "I missed you! ♥" : "Nhớ quá đi! ♥")
-                          : life.sick ? (pet.english ? "Sick: feed and hug me" : "Ốm rồi, ăn và ôm nhé") : NULL;
+                          : life.sick ? (pet.english ? "Sick: feed and hug me" : "Ốm rồi, ăn và ôm nhé")
+                          : full_at ? (pet.english ? "XP full today! ♥" : "Hôm nay đủ XP rồi! ♥") : NULL;
     if (!say) return;
     for (unsigned i = SCENE_W * (SCENE_H - BAND); i < SCENE_W * SCENE_H; i++) scene[i] = wall();
     centered(SCENE_H - BAND - 6, say, WHITE);
@@ -750,7 +876,8 @@ static void draw_scene(uint32_t now) {
 
     const uint32_t t = now - react_at;
     const mood_t mood = pet_mood(&pet);
-    int face = ART_FACE_HAPPY, x = 128, lift = 0;
+    const int home = wearing() == OUTFIT_WINGS ? 97 : wearing() == OUTFIT_SUNHAT ? 112 : 128;  /* wide ones leave room for the clock */
+    int face = ART_FACE_HAPPY, x = home, lift = 0;
     float breath = 0.014f * sinf((float)(now % 100000u) / (mood == MOOD_ASLEEP ? 620.0f : 330.0f));
 
     switch (mood) {
@@ -803,7 +930,7 @@ static void draw_scene(uint32_t now) {
     }
     if (pet.nugget) face += ART_NUG_HAPPY - ART_FACE_HAPPY;
     const bool small = age_now() != AGE_GROWN;
-    const bool strip = !sings && (life.sick || missed_at || better_at || grew_at);
+    const bool strip = !sings && (life.sick || missed_at || better_at || grew_at || full_at);
     if (strip) lift += 13;                               /* room for the words */
     if (!sings && !strip) shadow(x, (int)(42.0f * (small ? tall() * 0.86f : 1.0f)) - lift);
     const int dw = (int)((float)art[face].w * (1.0f - breath)), dh = (int)((float)art[face].h * (1.0f + breath));
@@ -816,7 +943,7 @@ static void draw_scene(uint32_t now) {
     else stamp(face, x, 150 - lift, dw, dh);
     if (react == R_DIZZY) dizzy_stars(x, head, t, true);
 
-    if (react == R_EAT) stamp1(ART_BOWL, 224, 156);
+    if (react == R_EAT) stamp1(ART_BOWL, home + 96, 156);
     if (sings) floaters(ART_MUSIC, now, 4);
     if (react == R_HUG) floaters(ART_HEART, t, 6);
     if (react == R_PLAY) { floaters(ART_MUSIC, t, 4); floaters(ART_STAR, t + 700u, 5); }
@@ -1266,7 +1393,9 @@ static void draw_hearts(void) {
         const unsigned filled = on->h * (unsigned)part / PET_LOVE_PER_HEART;    /* from the bottom */
         for (unsigned k = 0; k < on->w * on->h; k++) {
             const art_t *p = k / on->w >= on->h - filled ? on : off;
-            px[k] = blend(wall(), p->palette[p->index[k]], alpha_at(p, k));
+            uint16_t c = 0;
+            const unsigned a = art_at(p, k % on->w, k / on->w, &c);
+            px[k] = blend(wall(), c, a);
         }
         st7789_set_window((uint16_t)(176u + h * 28u), 11, on->w, on->h);
         st7789_blit(px, on->w * on->h);
@@ -1497,9 +1626,12 @@ static void draw_stats(bool everything) {
 /* Four groups of at most four rows. Yellow and blue move, also into the next group; green opens or changes;
  * gray goes to the next group, and is "less" on the volume. That is why no group starts with the volume. */
 enum { ROW_WHO, ROW_WEAR,
+#if PHOTOS
+       ROW_PHOTO,
+#endif
        ROW_KNOWN,
        ROW_RADIO, ROW_OUT, ROW_VOLUME, ROW_VOICE,
-       ROW_ALARM, ROW_GAME, ROW_LIGHTS,
+       ROW_ALARM, ROW_STEPS, ROW_GAME, ROW_LIGHTS,
        ROW_LANGUAGE, ROW_STATS, ROW_OFF, ROWS };
 enum { GROUPS = 4 };
 static const uint8_t group_from[GROUPS + 1] = { ROW_WHO, ROW_RADIO, ROW_ALARM, ROW_LANGUAGE, ROWS };
@@ -1538,6 +1670,7 @@ static uint16_t row_value(int row, char *v, size_t size) {
         if (alarm_set.on) { snprintf(v, size, "%02u:%02u", alarm_set.hour, alarm_set.min); return WHITE; }
         t = en ? "Off" : "Tắt";
         break;
+    case ROW_STEPS:    snprintf(v, size, "%u", steps.today); return WHITE;
     case ROW_GAME:     t = game_ready() ? "" : en ? "None yet" : "Chưa có"; break;
     case ROW_VOICE:    snprintf(v, size, "%d / %d", rec_count(), REC_SLOTS); return WHITE;
     case ROW_LIGHTS:
@@ -1548,6 +1681,9 @@ static uint16_t row_value(int row, char *v, size_t size) {
         if (level_now(&level) < outfit_level(OUTFIT_SANTA)) t = en ? "From Lv 2" : "Từ Lv 2";
         else { snprintf(v, size, "%s", wardrobe[wearing()].name[en]); return WHITE; }
         break;
+#if PHOTOS
+    case ROW_PHOTO:    snprintf(v, size, "%d", PHOTOS); return WHITE;
+#endif
     case ROW_KNOWN:    t = lessons == WHO_LESSONS ? (en ? "Set" : "Đã nhớ") : en ? "None" : "Chưa có"; break;
     case ROW_LANGUAGE: t = en ? "English" : "Tiếng Việt"; break;
     case ROW_STATS:    break;
@@ -1558,7 +1694,10 @@ static uint16_t row_value(int row, char *v, size_t size) {
 }
 
 static bool row_opens(int row) {         /* to a screen of its own */
-    return row == ROW_WEAR || row == ROW_KNOWN || row == ROW_RADIO || row == ROW_VOICE || row == ROW_ALARM || row == ROW_STATS || (row == ROW_GAME && game_ready())
+    return row == ROW_WEAR || row == ROW_KNOWN || row == ROW_RADIO || row == ROW_VOICE || row == ROW_ALARM || row == ROW_STEPS || row == ROW_STATS || (row == ROW_GAME && game_ready())
+#if PHOTOS
+        || row == ROW_PHOTO
+#endif
         ;
 }
 
@@ -1566,12 +1705,16 @@ static void draw_row(int row) {
     static const struct { const char *name[2]; int icon; } what[ROWS] = {
         [ROW_WHO]      = { { "Nhân vật", "Character" }, ART_I_WHO },
         [ROW_WEAR]     = { { "Đồ mặc", "Outfit" }, ART_I_WEAR },
+#if PHOTOS
+        [ROW_PHOTO]    = { { "Ảnh của em", "Your photos" }, ART_I_PHOTO },
+#endif
         [ROW_KNOWN]    = { { "Câu bí mật", "Secret phrase" }, ART_I_KNOWN },
         [ROW_RADIO]    = { { "Nghe đài", "Radio" }, ART_I_RADIO },
         [ROW_OUT]      = { { "Đài phát ra", "Radio sound" }, ART_I_OUT },
         [ROW_VOLUME]   = { { "Âm lượng", "Volume" }, ART_I_VOLUME },
         [ROW_VOICE]    = { { "Ghi âm", "Voice recorder" }, ART_I_VOICE },
         [ROW_ALARM]    = { { "Báo thức", "Alarm" }, ART_I_ALARM },
+        [ROW_STEPS]    = { { "Bước chân", "Steps" }, ART_I_STEPS },
         [ROW_GAME]     = { { "Trò chơi", "Game" }, ART_I_GAME },
         [ROW_LIGHTS]   = { { "Màu đèn", "Lights" }, ART_I_LIGHTS },
         [ROW_LANGUAGE] = { { "Ngôn ngữ", "Language" }, ART_I_LANGUAGE },
@@ -1639,7 +1782,14 @@ static void draw_row_buttons(void) {
 static int wear_at;                      /* the outfit on show */
 static uint32_t wear_since;
 static bool has_it(int outfit) { return level_now(&level) >= outfit_level(outfit); }
-static void draw_wear_buttons(void) { draw_buttons(-1, ART_L_PREV, -1, ART_L_NEXT, ART_L_BACK); }
+static int wear_photo(void) {            /* a real picture of it, or -1 */
+#if PHOTOS
+    if (has_it(wear_at)) for (int i = 0; i < PHOTOS; i++) if (photos[i].look == wear_at) return i;
+#endif
+    return -1;
+}
+
+static void draw_wear_buttons(void) { draw_buttons(wear_photo() >= 0 ? ART_L_PHOTO : -1, ART_L_PREV, !has_it(wear_at) ? -1 : life.wear == wear_at ? ART_L_WORN : ART_L_WEAR, ART_L_NEXT, ART_L_BACK); }
 
 static void draw_wear(uint32_t now) {
     for (unsigned i = 0; i < SCENE_W * SCENE_H; i++) scene[i] = wall();
@@ -1668,14 +1818,177 @@ static void draw_wear(uint32_t now) {
     st7789_blit(scene, SCENE_W * SCENE_H);
 }
 
-static void draw_wear_screen(void) {
-    st7789_clear(wall());
+/* How rare it is, in stars and a word, and how many there are already. */
+static void draw_wear_title(void) {
+    static const char *const word[2][4] = { { "Thường", "Hiếm", "Cực hiếm", "Huyền thoại" }, { "Common", "Rare", "Very rare", "Legendary" } };
+    static const uint16_t tint[4] = { RGB(206, 200, 216), RGB(110, 190, 255), RGB(214, 140, 255), RGB(255, 206, 84) };
+    st7789_fill_rect(0, 0, ST7789_W, SCENE_Y, wall());
+    int x = 5;
+    const char *name = pet.english ? "Outfits" : "Trang phục";
+    uint16_t c = WHITE;
+    if (wear_at) {
+        const int rare = outfit_rarity(wear_at);
+        for (int i = 0; i <= rare; i++, x += 17) put(ART_STAR, (unsigned)x, 12, 0, wall());
+        x += 4; name = word[pet.english][rare]; c = tint[rare];
+    }
+    put_text(x, 4, name, name + strlen(name), c, wall());
     int have = 0;
     for (int i = 1; i < OUTFITS; i++) have += has_it(i);
-    char v[40];
-    snprintf(v, sizeof v, pet.english ? "Outfits  %d/%d" : "Trang phục  %d/%d", have, OUTFITS - 1);
-    put_text(((int)ST7789_W - (int)text_width(v, v + strlen(v))) / 2, 4, v, v + strlen(v), WHITE, wall());
+    char v[16];
+    snprintf(v, sizeof v, "%d/%d", have, OUTFITS - 1);
+    put_text((int)ST7789_W - 5 - (int)text_width(v, v + strlen(v)), 4, v, v + strlen(v), WHITE, wall());
+}
+
+static void draw_wear_screen(void) {
+    st7789_clear(wall());
+    draw_wear_title();
     draw_wear_buttons();
+}
+
+/* ---- real pictures, whole ---- */
+static int      photo_at;
+static screen_t photo_back;
+static bool     photo_new;               /* just opened */
+static int      photo_turn;              /* held sideways: 1 with the right side down, -1 with the left, 0 as usual */
+#if PHOTOS
+static bool     film_on;                 /* a film plays, with its sound */
+static int      film_seen = -1;          /* the one that was started */
+static uint32_t film_from, film_frame, film_drawn, film_slow;
+
+/* A picture is kept as big as fits one way of holding the board, and drawn at 3/4 the other way. */
+typedef struct { int w, h, left, top, turn; bool less; } photo_place_t;
+
+static void photo_block(void *with, int x, int y, const uint8_t rgb[16 * 16 * 3]) {
+    static const uint8_t mesh[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };    /* hides the steps between shades */
+    static uint8_t half[16 * 12 * 3], less[12 * 12 * 3];
+    static uint16_t dots[16 * 16];
+    const photo_place_t *const p = with;
+    int side = 16;
+    if (film_on && !x) i2s_audio_process();                  /* its sound cannot wait for a whole picture */
+    if (p->less) {                                           /* four dots become three, both ways */
+        for (int j = 0; j < 16; j++)
+            for (int g = 0; g < 4; g++)
+                for (int k = 0; k < 3; k++) {
+                    const uint8_t *a = rgb + (j * 16 + g * 4) * 3 + k;
+                    uint8_t *o = half + (j * 12 + g * 3) * 3 + k;
+                    o[0] = (uint8_t)((a[0] * 3 + a[3] + 2) / 4); o[3] = (uint8_t)((a[3] + a[6] + 1) / 2); o[6] = (uint8_t)((a[6] + a[9] * 3 + 2) / 4);
+                }
+        for (int i = 0; i < 12 * 3; i++)
+            for (int g = 0; g < 4; g++) {
+                const uint8_t *a = half + g * 4 * 36 + i;
+                uint8_t *o = less + g * 3 * 36 + i;
+                o[0] = (uint8_t)((a[0] * 3 + a[36] + 2) / 4); o[36] = (uint8_t)((a[36] + a[72] + 1) / 2); o[72] = (uint8_t)((a[72] + a[108] * 3 + 2) / 4);
+            }
+        rgb = less;
+        side = 12;
+        x = x / 4 * 3;
+        y = y / 4 * 3;
+    }
+    const int w = p->w - x < side ? p->w - x : side, h = p->h - y < side ? p->h - y : side;
+    if (w <= 0 || h <= 0) return;
+    const int across = p->turn ? h : w, down = p->turn ? w : h;
+    const int sx = !p->turn ? p->left + x : p->turn > 0 ? p->top + y : (int)ST7789_W - p->top - y - h;
+    const int sy = !p->turn ? p->top + y : p->turn > 0 ? (int)ST7789_H - p->left - x - w : p->left + x;
+    for (int j = 0; j < down; j++)
+        for (int i = 0; i < across; i++) {
+            const int u = !p->turn ? i : p->turn > 0 ? w - 1 - j : j, v = !p->turn ? j : p->turn > 0 ? i : h - 1 - i;
+            const uint8_t *c = rgb + (v * side + u) * 3;
+            const int m = mesh[(sy + j) & 3][(sx + i) & 3], r = c[0] + m / 2, g = c[1] + m / 4, b = c[2] + m / 2;
+            dots[j * across + i] = RGB(r > 255 ? 255 : r, g > 255 ? 255 : g, b > 255 ? 255 : b);
+        }
+    st7789_set_window((uint16_t)sx, (uint16_t)sy, (uint16_t)across, (uint16_t)down);
+    st7789_blit(dots, (size_t)(across * down));
+}
+#endif
+
+static void draw_photo(bool around) {
+#if PHOTOS
+    const photo_t *const f = &photos[photo_at];
+    const int wide = photo_turn ? (int)ST7789_H : (int)ST7789_W, high = photo_turn ? (int)ST7789_W : (int)ST7789_H;
+    photo_place_t p = { .turn = photo_turn, .less = f->w > wide || f->h > high };
+    p.w = p.less ? f->w * 3 / 4 : f->w;
+    p.h = p.less ? f->h * 3 / 4 : f->h;
+    p.left = (wide - p.w) / 2;
+    p.top = (high - p.h) / 2;
+    const uint16_t edge = RGB(24, 10, 26);                   /* around it, as the screen lies */
+    const int x = !photo_turn ? p.left : photo_turn > 0 ? p.top : high - p.top - p.h, y = !photo_turn ? p.top : photo_turn > 0 ? wide - p.left - p.w : p.left;
+    const int w = photo_turn ? p.h : p.w, h = photo_turn ? p.w : p.h;
+    if (around) {
+    if (y > 0) st7789_fill_rect(0, 0, ST7789_W, (uint16_t)y, edge);
+    if (y + h < (int)ST7789_H) st7789_fill_rect(0, (uint16_t)(y + h), ST7789_W, (uint16_t)((int)ST7789_H - y - h), edge);
+    if (x > 0) st7789_fill_rect(0, (uint16_t)y, (uint16_t)x, (uint16_t)h, edge);
+    if (x + w < (int)ST7789_W) st7789_fill_rect((uint16_t)(x + w), (uint16_t)y, (uint16_t)((int)ST7789_W - x - w), (uint16_t)h, edge);
+    }
+    const uint32_t began = time_us_32();
+    const uint8_t *data = f->data;
+    uint32_t size = f->size;
+    if (f->film) {
+        const film_t *const m = &films[f->film - 1];
+        data = m->data + m->at[film_frame];
+        size = m->at[film_frame + 1u] - m->at[film_frame];
+    }
+    jpeg_rough(f->film ? films[f->film - 1].quant : NULL, f->film ? film_code : NULL);
+    const bool whole = jpeg_read(data, size, f->w, f->h, photo_block, &p);
+    if (film_on) {
+        const uint32_t took = (time_us_32() - began) / 1000u;
+        film_drawn++;
+        if (took > film_slow) film_slow = took;
+        if (whole) return;
+    }
+    DIAG("[photo] %d whole %d in %lu ms\n", photo_at, whole, (unsigned long)((time_us_32() - began) / 1000u));
+#endif
+}
+
+#if PHOTOS
+#define FILM_GAIN (30000.0f / 6300.0f)    /* the driver plays 8 bits at a fifth of 16 */
+static void film_stop(void) {
+    if (!film_on) return;
+    film_on = false;
+    if (audio_ok) i2s_audio_stop();
+    DIAG("[film] %lu of %lu pictures, slowest %lu ms\n", (unsigned long)film_drawn, (unsigned long)film_frame + 1u, (unsigned long)film_slow);
+}
+
+static void film_start(uint32_t now) {
+    film_seen = photo_at;
+    film_frame = film_drawn = film_slow = 0;
+    if (!photos[photo_at].film) return;
+    const film_t *const m = &films[photos[photo_at].film - 1];
+    if (music_on()) music_stop();
+    if (audio_ok) i2s_audio_stop();
+    if (audio_ok && volume_now() && m->samples) {
+        i2s_audio_set_volume(volume_now());
+        i2s_audio_set_rate(FILM_SOUND);
+        i2s_audio_set_asset_gain(FILM_GAIN);          /* until it stops */
+        i2s_audio_start(m->sound, m->samples, true, true);
+    }
+    film_on = true;
+    film_from = now;
+}
+
+/* Shows the picture that belongs to this moment; when one takes too long the next are left out. */
+static void film_step(uint32_t now) {
+    if (film_seen != photo_at) { film_stop(); film_start(to_ms_since_boot(get_absolute_time())); return; }
+    if (!film_on) return;
+    press_at = now;
+    const uint32_t at = (to_ms_since_boot(get_absolute_time()) - film_from) * films[photos[photo_at].film - 1].rate / 1000u;
+    if (at >= films[photos[photo_at].film - 1].frames) { film_stop(); return; }
+    if (at == film_frame) return;
+    film_frame = at;
+    if (screen_ok) draw_photo(false);
+}
+#endif
+
+/* Turns the picture when the board is held sideways, and back when it stands again. Lying flat changes nothing. */
+static void photo_tilt(uint32_t now, bool moved, const int32_t mg[3]) {
+    static motion_t held;
+    if (photo_new) held.ready = photo_new = false;
+    if (!moved) return;
+    (void)motion_step(&held, mg, now);
+    const int tilt = motion_tilt(&held), turn = tilt > 780 ? 1 : tilt < -780 ? -1 : abs(tilt) < 500 && labs((long)held.rest[1] / 16) > 700 ? 0 : photo_turn;
+    if (turn == photo_turn) return;
+    photo_turn = turn;
+    DIAG("[photo] turn %d\n", turn);
+    if (screen_ok) draw_photo(true);
 }
 
 /* The groups along the top; the open one also shows its name. */
@@ -1729,6 +2042,43 @@ static void centre_line(int y, const char *s, uint16_t fg) {
     put_text(((int)ST7789_W - (int)text_width(s, end)) / 2, y, s, end, fg, wall());
 }
 
+/* Today's steps, how far the goal is, and the week. */
+static void draw_steps(void) {
+    const bool en = pet.english, there = steps.today >= steps.goal;
+    int digits = 1;
+    for (unsigned n = steps.today; n >= 10; n /= 10) digits++;
+    st7789_fill_rect(90, 34, 140, 36, wall());
+    unsigned n = steps.today;
+    for (int i = digits - 1; i >= 0; i--, n /= 10) put(ART_N0 + (int)(n % 10), (unsigned)(160 - digits * 11 + i * 22), 36, there ? accent() : WHITE, wall());
+    char v[48];
+    if (there) snprintf(v, sizeof v, "%s", en ? "Goal reached!" : "Đủ mục tiêu rồi!");
+    else snprintf(v, sizeof v, en ? "%u to go" : "Còn %u bước", steps.goal - steps.today);
+    centre_line(66, v, accent());
+    const int full = there ? 260 : (int)(260u * steps.today / steps.goal);
+    round_box(30, 96, 260, 14, dim());
+    if (full >= 14) round_box(30, 96, full, 14, accent());
+    static const char *const name[2][7] = { { "T7", "CN", "T2", "T3", "T4", "T5", "T6" }, { "Sa", "Su", "Mo", "Tu", "We", "Th", "Fr" } };   /* 2000 began on a Saturday */
+    unsigned most = steps.goal;
+    for (int i = 0; i < 6; i++) if (steps.past[i] > most) most = steps.past[i];
+    if (steps.today > most) most = steps.today;
+    st7789_fill_rect(0, 118, ST7789_W, 90, wall());
+    for (int i = 0; i < 7; i++) {                            /* the last one is today */
+        const unsigned count = i == 6 ? steps.today : steps.past[5 - i];
+        const int h = 3 + (int)(55u * count / most), x = 34 + i * 38;
+        st7789_fill_rect((uint16_t)x, (uint16_t)(180 - h), 24, (uint16_t)h, count >= steps.goal ? accent() : i == 6 ? WHITE : blend(wall(), WHITE, 5));
+        if (!steps.day) continue;
+        const char *d = name[en][(steps.day + 1u + (unsigned)i) % 7u];
+        put_text(x + 12 - (int)text_width(d, d + strlen(d)) / 2, 180, d, d + strlen(d), i == 6 ? WHITE : accent(), wall());
+    }
+}
+
+static void draw_steps_screen(void) {
+    st7789_clear(wall());
+    centre_line(2, pet.english ? "Steps today" : "Bước chân hôm nay", WHITE);
+    draw_steps();
+    draw_buttons(-1, -1, ART_L_GOAL, -1, ART_L_BACK);
+}
+
 static void draw_alarm_set(void) {
     const uint16_t c = alarm_set.on ? WHITE : RGB(150, 130, 150);
     const bool en = pet.english;
@@ -1758,7 +2108,7 @@ static void draw_alarm_screen(void) {
 }
 
 /* ---- voice recorder ---- */
-static bool mic_ok, playing, motion_ok;
+static bool mic_ok, playing;
 static int voice;                        /* which recording is chosen */
 static uint32_t play_at, sure_at;        /* sure_at: when Delete was first pressed */
 static int skip;                         /* microphone blocks to drop: the click of the button */
@@ -2105,9 +2455,43 @@ static void earn(unsigned points) {
     if (level_age(&level) != was) grew = true;
 }
 
+/* ---- the motion sensor: read on every page, for the steps ---- */
+static walk_t walk;
+static int32_t pull[3];                  /* mg */
+static bool    goal_told;                /* reached, and not celebrated yet */
+
+static bool read_motion(uint32_t now) {  /* true with a reading, about every 20 ms */
+    static uint32_t read_at;
+    static lis3dh_sample_t raw;          /* keeps the last one when there is nothing new */
+    if (!motion_ok || rec_active() || now - read_at < 20u) return false;
+    read_at = now;
+    if (!lis3dh_process(LIS3DH_MOVE_THRESHOLD_DEFAULT, &raw, NULL)) return false;
+    pull[0] = lis3dh_raw_to_mg(raw.x, LIS3DH_RANGE_4G);
+    pull[1] = lis3dh_raw_to_mg(raw.y, LIS3DH_RANGE_4G);
+    pull[2] = lis3dh_raw_to_mg(raw.z, LIS3DH_RANGE_4G);
+    return true;
+}
+
+static void count_steps(uint32_t now) {
+    const int n = walk_step(&walk, pull, now);
+    if (!n) return;
+    if (clock_ok) steps_day(&steps, (uint16_t)(clock_seconds() / 86400u));
+    const steps_got_t got = steps_add(&steps, (unsigned)n);
+    if (got.goal) goal_told = true;
+    if (life.dead) return;
+    if (got.points || got.goal) earn(got.points + (got.goal ? EARN_GOAL : 0u));
+    const unsigned fun = pet.fun + got.fun * 3u;
+    pet.fun = (uint8_t)(fun > 100u ? 100u : fun);
+}
+
+static void tell_full(void) {            /* after some care: says why the bar stays where it is */
+    if (level_full(&level, clock_ok ? (uint16_t)(clock_seconds() / 86400u) : 0u)) full_at = to_ms_since_boot(get_absolute_time()) | 1u;
+}
+
 static void talked_to(bool again) {
     pet_talk(&pet, again);
     earn(again ? EARN_TALK_AGAIN : EARN_TALK);
+    tell_full();
 }
 
 static void talk_begin(uint32_t now) {
@@ -2291,6 +2675,7 @@ static void care(action_t a, uint32_t now) {
     const result_t did = pet_do(&pet, a);
     earn(did == DID_EAT ? EARN_FEED : did == DID_HUG ? (again ? EARN_HUG_AGAIN : EARN_HUG) : did == DID_PLAY ? EARN_PLAY : 0u);
     if (life_care(&life, &pet, did)) { better_at = now | 1u; earn(EARN_CURE); }
+    if (did == DID_EAT || did == DID_HUG || did == DID_PLAY) tell_full();
     switch (did) {
     case DID_EAT:    start_react(R_EAT, 2400, now);  said = SAY(SAY_EAT, snd_eat);   break;
     case DID_HUG:    start_react(R_HUG, 2200, now);  said = SAY(SAY_HUG, snd_hug);   break;
@@ -2472,7 +2857,7 @@ static bool switch_off_empty(void) {
     if (audio_ok) i2s_audio_stop();
     for (unsigned i = 0; leds_ok && i < FWOG_LED_COUNT; i++) ws2812_set_color(i, 0, 0, 0);
     if (leds_ok) ws2812_process();
-    const bool saved = save_store(&pet, &alarm_set, seen_now(), &life, &grow, &level);
+    const bool saved = save_store(&pet, &alarm_set, seen_now(), &life, &grow, &level, &steps);
     learn_empty();
     DIAG("[battery] empty at %d mV, saved %d, switching off\n", cell_mv, saved);
     draw_low(true);
@@ -2506,7 +2891,8 @@ static bool life_changed(const life_t *was) {
 int main(void) {
     board_init();
     pet_new(&pet);
-    const bool remembered = save_load(&pet, &alarm_set, &last_seen, &life, &grow, &level);
+    steps_new(&steps);
+    const bool remembered = save_load(&pet, &alarm_set, &last_seen, &life, &grow, &level, &steps);
 
     screen_ok = screen_init();
     leds_ok = ws2812_init(pio0, 0u);
@@ -2528,6 +2914,8 @@ int main(void) {
     pet_t saved = pet, shown = pet;
     alarm_t alarm_saved = alarm_set;
     life_t life_saved = life;
+    uint32_t steps_saved = steps.total;
+    uint16_t goal_saved = steps.goal;
     uint16_t days_saved = grow.days, points_saved = level.points;
     level_shown = level_now(&level);
     uint32_t start = to_ms_since_boot(get_absolute_time());
@@ -2586,9 +2974,15 @@ int main(void) {
             DIAG("[button] board %02x usb %02x red %d screen %d mic %d room %d recordings %d\n",
                  power.buttons.pressed, usb, red_tap, screen, mic_ok, rec_room(), rec_count());
 
+        const bool moved = read_motion(now);
+        if (moved) count_steps(now);
+
         while (now - second_at >= 1000u) {
             second_at += 1000u;
             read_clock();
+            if (clock_ok) steps_day(&steps, (uint16_t)(clock_seconds() / 86400u));
+            if (seconds % 5u == 0 && !rec_active())
+                DIAG("[steps] today %u total %lu goal %u day %u in a row %d\n", steps.today, (unsigned long)steps.total, steps.goal, steps.day, walk.run);
             alarm_look(now);
             if (seconds % 5u == 0 && !rec_active())
                 DIAG("[motion] ok %d x %d y %d z %d slide %d\n", motion_ok, (int)(motion.rest[0] / 16), (int)(motion.rest[1] / 16),
@@ -2638,7 +3032,7 @@ int main(void) {
 
         bool redraw = false;
         if (battery_dead && !rec_active()) {
-            if (switch_off_empty()) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; points_saved = level.points; saves++; }
+            if (switch_off_empty()) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; points_saved = level.points; steps_saved = steps.total; goal_saved = steps.goal; saves++; }
             screen = ON_PET;
             redraw = true;
             light = -1;
@@ -2750,6 +3144,10 @@ int main(void) {
                 life.wear = (uint8_t)up_gift;                    /* it keeps the new one on */
                 save_now = true;
                 SAY(SAY_LOVE, snd_love);
+#if PHOTOS
+                for (int i = 0; i < PHOTOS; i++)
+                    if (photos[i].look == up_gift) { photo_at = i; photo_back = ON_PET; photo_turn = 0; photo_new = true; screen = ON_PHOTO; if (screen_ok) draw_photo(true); break; }
+#endif
                 break;
             }
             if (up_ask) {
@@ -2768,17 +3166,23 @@ int main(void) {
                 talk = TALK_OFF;
                 start_react(R_HUG, 1200, now);               /* hearts */
             }
-            if (grew && react == R_NONE && !pet.asleep && !missed_at) {
+            if (grew && !walk_going(&walk, now) && react == R_NONE && !pet.asleep && !missed_at) {
                 evolve_begin(level_age(&level), false, now);
                 grew = false;
                 leveled = outfit_new(level_shown, level_now(&level)) != OUTFIT_NONE;     /* one it got on the way */
                 if (!leveled) level_shown = level_now(&level);
                 break;
             }
-            if (leveled && !grew && react == R_NONE && !pet.asleep && !missed_at && !better_at) {
+            if (leveled && !grew && !walk_going(&walk, now) && react == R_NONE && !pet.asleep && !missed_at && !better_at) {
                 leveled = false;
                 up_begin(level_now(&level), outfit_new(level_shown, level_now(&level)), false, now);
                 level_shown = level_now(&level);
+                break;
+            }
+            if (goal_told && !walk_going(&walk, now) && react == R_NONE && !pet.asleep && !missed_at && !better_at) {
+                goal_told = false;
+                start_react(R_HUG, 2600, now);
+                SAY(SAY_LOVE, snd_love);
                 break;
             }
             if (longed && react == R_NONE && !pet.asleep) {
@@ -2802,21 +3206,13 @@ int main(void) {
                 else if (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN))  care(DO_HUG, now);
                 else if (pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE))   care(DO_PLAY, now);
             }
-            static uint32_t motion_at;
-            if (motion_ok && now - motion_at >= 20u) {
-                motion_at = now;
-                static lis3dh_sample_t raw;                     /* keeps the last one when there is nothing new */
-                if (lis3dh_process(LIS3DH_MOVE_THRESHOLD_DEFAULT, &raw, NULL)) {
-                    const int32_t mg[3] = { lis3dh_raw_to_mg(raw.x, LIS3DH_RANGE_4G), lis3dh_raw_to_mg(raw.y, LIS3DH_RANGE_4G),
-                                            lis3dh_raw_to_mg(raw.z, LIS3DH_RANGE_4G) };
-                    if (motion_step(&motion, mg, now) && (react == R_NONE || (react != R_DIZZY && now - react_at >= 1500u))) {
-                        press_at = now;
-                        DIAG("[motion] shaken\n");
-                        pet_shake(&pet);
-                        start_react(R_DIZZY, 3200, now);
-                        SAY(SAY_NO, snd_no);
-                    }
-                }
+            if (moved && motion_step(&motion, pull, now) && !walk_going(&walk, now) && (react == R_NONE || (react != R_DIZZY && now - react_at >= 1500u))) {
+                press_at = now;
+                DIAG("[motion] shaken\n");
+                walk_stop(&walk);
+                pet_shake(&pet);
+                start_react(R_DIZZY, 3200, now);
+                SAY(SAY_NO, snd_no);
             }
             const mood_t mood = pet_mood(&pet);
             if ((mood != MOOD_HUNGRY && mood != MOOD_SULKY && !life.sick) || mood == MOOD_ASLEEP) needy_at = now;
@@ -2859,6 +3255,7 @@ int main(void) {
                 break;
             case ROW_ALARM: screen = ON_ALARM_SET; save_now = true; if (screen_ok) draw_alarm_set_screen(); break;
             case ROW_KNOWN: screen = ON_KNOWN;     save_now = true; known_tell = 0; if (audio_ok) i2s_audio_stop(); if (screen_ok) draw_known_screen(); break;
+            case ROW_STEPS: screen = ON_STEPS;     save_now = true; if (screen_ok) draw_steps_screen(); break;
             case ROW_STATS: screen = ON_STATS;     save_now = true; stats_page = 0; if (screen_ok) draw_stats(true); break;
             case ROW_GAME:
                 if (!game_ready()) break;
@@ -2893,6 +3290,9 @@ int main(void) {
                 wear_since = now;
                 if (screen_ok) draw_wear_screen();
                 break;
+#if PHOTOS
+            case ROW_PHOTO: photo_turn = 0; photo_new = true; screen = ON_PHOTO; save_now = true; photo_back = ON_SETTINGS; photo_at = 0; if (screen_ok) draw_photo(true); break;
+#endif
             case ROW_LANGUAGE:
                 pet.english = !pet.english;
                 redraw = true;
@@ -2912,19 +3312,62 @@ int main(void) {
             break;
         case ON_WEAR: {
             if (red_tap) { screen = ON_SETTINGS; redraw = save_now = true; break; }
-            const int step = pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE) ? 1 : pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW) ? OUTFITS - 1 : 0;
+            const int step = pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE) ? 1 : pressed & FWOG_BTN_BIT(FWOG_BTN_YELLOW) ? -1 : 0;
             if (step) {
-                wear_at = (wear_at + step) % OUTFITS;
+                wear_at = outfit_next(wear_at, step);
                 wear_since = now;
-                if (has_it(wear_at)) { life.wear = (uint8_t)wear_at; PLAY(snd_beep); }
+                if (screen_ok) { draw_wear_title(); draw_wear_buttons(); }
+            } else if ((pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN)) && has_it(wear_at) && life.wear != wear_at) {
+                life.wear = (uint8_t)wear_at;                /* only now, not by looking */
+                wear_since = now;
+                save_now = true;
+                PLAY(snd_beep);
                 if (screen_ok) draw_wear_buttons();
+            } else if ((pressed & FWOG_BTN_BIT(FWOG_BTN_GRAY)) && wear_photo() >= 0) {
+                photo_at = wear_photo();
+                photo_back = ON_WEAR;
+                photo_turn = 0; photo_new = true; screen = ON_PHOTO;
+                if (screen_ok) draw_photo(true);
             }
             break;
         }
+        case ON_PHOTO:
+#if PHOTOS
+            photo_tilt(now, moved, pull);
+            if (pressed & (FWOG_BTN_BIT(FWOG_BTN_BLUE) | FWOG_BTN_BIT(FWOG_BTN_YELLOW))) {
+                film_stop();
+                film_frame = 0;
+                photo_at = (photo_at + (pressed & FWOG_BTN_BIT(FWOG_BTN_BLUE) ? 1 : PHOTOS - 1)) % PHOTOS;
+                if (screen_ok) draw_photo(true);
+                break;
+            }
+            if ((pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN)) && photos[photo_at].film) {     /* once more */
+                film_stop();
+                film_seen = -1;
+            }
+            else if (!pressed && !red_tap) { film_step(now); break; }
+            else film_stop();
+            if (film_seen < 0) break;
+            film_seen = -1;
+            film_frame = 0;
+#endif
+            if (!pressed && !red_tap) break;
+            screen = photo_back;
+            if (screen == ON_WEAR) { if (screen_ok) draw_wear_screen(); }
+            else redraw = true;
+            break;
         case ON_KNOWN:
             if (red_tap) { talk_stop(); screen = ON_SETTINGS; redraw = true; break; }
             known_step(pressed, now);
             break;
+        case ON_STEPS: {
+            static uint16_t shown_steps, shown_day;
+            if (red_tap) { screen = ON_SETTINGS; redraw = save_now = true; break; }
+            const bool change = (pressed & FWOG_BTN_BIT(FWOG_BTN_GREEN)) != 0;
+            if (change) { steps_next_goal(&steps); PLAY(snd_beep); }
+            if (screen_ok && (change || shown_steps != steps.today || shown_day != steps.day)) { shown_steps = steps.today; shown_day = steps.day; draw_steps(); }
+            break;
+        }
         case ON_STATS: {
             if (red_tap) { screen = ON_SETTINGS; redraw = true; break; }
             const int was = stats_page;
@@ -3059,7 +3502,7 @@ int main(void) {
                 if (screen == ON_PET) draw_pet_battery();
                 if (screen == ON_SETTINGS) draw_settings_battery();
             }
-            const int want = pet.asleep && screen != ON_LETTER ? 60 : now - press_at > 120000u ? 90 : 255;    /* save the battery */
+            const int want = pet.asleep && screen != ON_LETTER ? 60 : now - press_at > 120000u ? (walk_going(&walk, now) ? 20 : 90) : 255;    /* save the battery */
             if (want != light) board_backlight((uint8_t)(light = want));
         }
 
@@ -3078,14 +3521,18 @@ int main(void) {
         const bool time_due = away_known && clock_ok && ((leaving && !left) || now - saved_at >= 1800000u);
         if (leaving && screen == ON_VOICE) voice_stop();
         if (leaving) talk_stop();
+#if PHOTOS
+        if (leaving || screen != ON_PHOTO) film_stop();
+        if (screen != ON_PHOTO) { film_seen = -1; film_frame = 0; }
+#endif
         if (leaving && audio_ok) i2s_audio_stop();
         if (leaving && !rec_active()) learn_save();
-        if (!rec_active() && talk == TALK_OFF && (memcmp(&saved, &pet, sizeof pet) != 0 || memcmp(&alarm_saved, &alarm_set, sizeof alarm_set) != 0 || time_due || life_changed(&life_saved) || days_saved != grow.days || points_saved != level.points) && (save_now || leaving || now - saved_at >= 60000u) &&
+        if (!rec_active() && talk == TALK_OFF && (memcmp(&saved, &pet, sizeof pet) != 0 || memcmp(&alarm_saved, &alarm_set, sizeof alarm_set) != 0 || time_due || life_changed(&life_saved) || days_saved != grow.days || points_saved != level.points || goal_saved != steps.goal || (steps_saved != steps.total && (leaving || save_now || now - saved_at >= 300000u))) && (save_now || leaving || now - saved_at >= 60000u) &&
             (!audio_ok || i2s_audio_is_idle())) {
             save_now = false;
             left = leaving;
             saved_at = now;
-            if (save_store(&pet, &alarm_set, seen_now(), &life, &grow, &level)) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; points_saved = level.points; saves++; }
+            if (save_store(&pet, &alarm_set, seen_now(), &life, &grow, &level, &steps)) { saved = pet; alarm_saved = alarm_set; life_saved = life; days_saved = grow.days; points_saved = level.points; steps_saved = steps.total; goal_saved = steps.goal; saves++; }
             else DIAG("[nuggetpet] save failed\n");
         }
         stats_spent(SPENT_REST, time_us_32());

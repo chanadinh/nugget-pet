@@ -41,8 +41,22 @@ void pet_talk(pet_t *p, bool again);             /* `again`: so soon after the l
 /* Clothes, in the order they unlock. */
 typedef enum { OUTFIT_NONE, OUTFIT_SANTA, OUTFIT_EARS, OUTFIT_SATIN, OUTFIT_SHADES, OUTFIT_BROCADE, OUTFIT_MINT, OUTFIT_FLOWERS,
                OUTFIT_FLORAL, OUTFIT_PHONES, OUTFIT_AODAI, OUTFIT_NONLA, OUTFIT_BEACH, OUTFIT_HANFU, OUTFIT_WIZARD, OUTFIT_SHANGHAI,
-               OUTFIT_WINGS, OUTFIT_LACE, OUTFIT_CROWN, OUTFITS } outfit_t;
+               OUTFIT_WINGS, OUTFIT_LACE, OUTFIT_CROWN,
+               OUTFIT_BEAR, OUTFIT_BUNNY, OUTFIT_RUFFLE, OUTFIT_PALM, OUTFIT_BRONZE, OUTFIT_ROSE, OUTFIT_NOIR,
+               OUTFIT_ORCHID, OUTFIT_CAT, OUTFIT_COZY, OUTFIT_NAVY, OUTFIT_TET, OUTFIT_JADE, OUTFIT_DOTS, OUTFIT_GRAD, OUTFIT_CRUISE, OUTFIT_NHATBINH,
+               OUTFIT_SCHOOL, OUTFIT_PAJAMA, OUTFIT_CHOIR, OUTFIT_PURPLE, OUTFIT_NIGHT,
+               OUTFIT_QIPAO, OUTFIT_TRENCH, OUTFIT_RED, OUTFIT_PARADE, OUTFIT_SHELL, OUTFIT_BERET, OUTFIT_DINO, OUTFIT_OFFICE, OUTFIT_CALL,
+               OUTFIT_BDAY, OUTFIT_GALLERY, OUTFIT_PILATES, OUTFIT_LEATHER,
+               OUTFIT_PIANO, OUTFIT_SWAN, OUTFIT_DEER, OUTFIT_BLONDE, OUTFIT_LEOPARD, OUTFIT_BUTTERFLY, OUTFIT_ROBE, OUTFIT_SPICY, OUTFIT_REDHAIR, OUTFIT_JEWEL, OUTFIT_SHAWL,
+               OUTFIT_VARSITY, OUTFIT_KITTY, OUTFIT_MARKET, OUTFIT_SCARF, OUTFIT_KHANRAN, OUTFIT_PALO, OUTFIT_CREAM, OUTFIT_RAINBOW, OUTFIT_PLAID, OUTFIT_COCO, OUTFIT_STRIPES, OUTFIT_SHORTHAIR, OUTFIT_UMBRELLA, OUTFIT_STRAW, OUTFIT_SILK,
+               OUTFIT_TEADRESS, OUTFIT_CHURCH, OUTFIT_FURSCARF, OUTFIT_GREY, OUTFIT_COCOA, OUTFIT_NEWSBOY, OUTFIT_EARMUFFS, OUTFIT_BOWS, OUTFIT_WHARF,
+               OUTFIT_DAISY, OUTFIT_CITY, OUTFIT_CORAL, OUTFIT_EMBROID, OUTFIT_TEAL,
+               OUTFIT_PINSTRIPE, OUTFIT_GARDEN, OUTFIT_THAI, OUTFIT_LIGHTS, OUTFIT_DENIM, OUTFIT_PICNIC, OUTFIT_SWEATER, OUTFIT_OCEAN, OUTFIT_KNIT, OUTFIT_SIAM, OUTFIT_CROCHET,
+               OUTFIT_SILKPJ, OUTFIT_STORE, OUTFIT_HEARTS, OUTFIT_BOAT, OUTFIT_LILY, OUTFIT_RIBBON, OUTFIT_SUNHAT, OUTFIT_SNOWY,      /* new ones at the end: the number is saved */
+               OUTFITS } outfit_t;
 int outfit_level(int outfit);                    /* the level it needs */
+int outfit_rarity(int outfit);                   /* 0 common, 1 rare, 2 very rare, 3 legendary */
+int outfit_next(int outfit, int by);            /* the one before (-1) or after (1) it, in the order of their levels */
 int outfit_new(int before, int now);             /* the last one that came with these levels, or OUTFIT_NONE */
 typedef struct {
     uint32_t born;               /* seconds since 2000; 0 while the clock was not known */
@@ -68,15 +82,16 @@ bool grow_day(grow_t *g, uint16_t day);          /* true on a new day */
 typedef struct { uint16_t points, today, day; } level_t;     /* today: how many of them were earned on `day` */
 typedef enum { AGE_BABY, AGE_CHILD, AGE_GROWN } age_t;
 #define LEVEL_POINTS 70u         /* for each level */
-#define LEVEL_A_DAY  100u        /* no more than this in a day */
-#define LEVEL_MOST   99
+#define LEVEL_A_DAY  200u        /* no more than this in a day */
+#define LEVEL_MOST   120
 #define LEVEL_CHILD  5
 #define LEVEL_GROWN  15
-enum { EARN_FEED = 8, EARN_HUG = 3, EARN_HUG_AGAIN = 1, EARN_PLAY = 6, EARN_TALK = 8, EARN_TALK_AGAIN = 2, EARN_CURE = 20, EARN_DAY = 15 };
+enum { EARN_FEED = 8, EARN_HUG = 3, EARN_HUG_AGAIN = 1, EARN_PLAY = 6, EARN_TALK = 8, EARN_TALK_AGAIN = 2, EARN_CURE = 20, EARN_GOAL = 10, EARN_DAY = 15 };
 int level_now(const level_t *l);
 unsigned level_part(const level_t *l);           /* how much of the next level is there, 0..100 */
 age_t level_age(const level_t *l);
 bool level_earn(level_t *l, unsigned points, uint16_t day);  /* true when it reached a new level; day 0: not known */
+bool level_full(const level_t *l, uint16_t day);   /* nothing more to earn on this day */
 void level_from_days(level_t *l, const grow_t *g);           /* a pet from when only the days counted */
 int pet_take_note(pet_t *p);                     /* full hearts: note 0..3 and start again; else -1 */
 #endif

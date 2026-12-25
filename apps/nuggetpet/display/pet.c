@@ -156,15 +156,57 @@ bool grow_day(grow_t *g, uint16_t day) {
     return true;
 }
 
-int outfit_level(int outfit) {                   /* none at 5 and 15: it grows up then */
-    static const uint8_t at[OUTFITS] = { 1, 2, 3, 4, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40 };
+/* The everyday things first, then the special ones; the crown is the last. None at 5 and 15: it grows up then. */
+int outfit_level(int outfit) {
+    static const uint8_t at[OUTFITS] = {
+        [OUTFIT_NONE] = 1,
+        [OUTFIT_SANTA] = 2, [OUTFIT_EARS] = 3, [OUTFIT_SHADES] = 4, [OUTFIT_PHONES] = 6, [OUTFIT_SATIN] = 7, [OUTFIT_COZY] = 8,
+        [OUTFIT_PAJAMA] = 9, [OUTFIT_PALO] = 10, [OUTFIT_MARKET] = 11, [OUTFIT_CREAM] = 12, [OUTFIT_GREY] = 13,
+        [OUTFIT_RAINBOW] = 14, [OUTFIT_COCO] = 16, [OUTFIT_STRIPES] = 17, [OUTFIT_CORAL] = 18, [OUTFIT_CALL] = 19,
+        [OUTFIT_OFFICE] = 20, [OUTFIT_PILATES] = 21, [OUTFIT_BERET] = 22, [OUTFIT_BEAR] = 23, [OUTFIT_FLORAL] = 24,
+        [OUTFIT_EMBROID] = 25, [OUTFIT_DOTS] = 26, [OUTFIT_PALM] = 27, [OUTFIT_KITTY] = 28, [OUTFIT_SPICY] = 29,
+        [OUTFIT_SHORTHAIR] = 30, [OUTFIT_TRENCH] = 31, [OUTFIT_VARSITY] = 32, [OUTFIT_ROBE] = 33, [OUTFIT_DINO] = 34,
+        [OUTFIT_WHARF] = 35, [OUTFIT_PICNIC] = 36, [OUTFIT_SWEATER] = 37, [OUTFIT_KNIT] = 38, [OUTFIT_SILKPJ] = 39,
+        [OUTFIT_STORE] = 40, [OUTFIT_HEARTS] = 41,
+        [OUTFIT_MINT] = 42, [OUTFIT_ROSE] = 43, [OUTFIT_RUFFLE] = 44, [OUTFIT_FLOWERS] = 45, [OUTFIT_TEADRESS] = 46,
+        [OUTFIT_NAVY] = 47, [OUTFIT_BRONZE] = 48, [OUTFIT_COCOA] = 49, [OUTFIT_BEACH] = 50, [OUTFIT_CROCHET] = 51,
+        [OUTFIT_CRUISE] = 52, [OUTFIT_SHELL] = 53, [OUTFIT_UMBRELLA] = 54, [OUTFIT_ORCHID] = 55, [OUTFIT_BUNNY] = 56,
+        [OUTFIT_LEOPARD] = 57, [OUTFIT_PIANO] = 58, [OUTFIT_STRAW] = 59, [OUTFIT_PARADE] = 60, [OUTFIT_DAISY] = 61,
+        [OUTFIT_KHANRAN] = 62, [OUTFIT_SCARF] = 63, [OUTFIT_EARMUFFS] = 64, [OUTFIT_PLAID] = 65, [OUTFIT_SCHOOL] = 66,
+        [OUTFIT_CHOIR] = 67, [OUTFIT_CHURCH] = 68, [OUTFIT_JEWEL] = 69, [OUTFIT_BUTTERFLY] = 70, [OUTFIT_SWAN] = 71,
+        [OUTFIT_PINSTRIPE] = 72, [OUTFIT_DENIM] = 73, [OUTFIT_GARDEN] = 74, [OUTFIT_OCEAN] = 75, [OUTFIT_BOAT] = 76,
+        [OUTFIT_LILY] = 77, [OUTFIT_RIBBON] = 78,
+        [OUTFIT_BROCADE] = 79, [OUTFIT_NOIR] = 80, [OUTFIT_GALLERY] = 81, [OUTFIT_CITY] = 82, [OUTFIT_RED] = 83,
+        [OUTFIT_LEATHER] = 84, [OUTFIT_CAT] = 85, [OUTFIT_BLONDE] = 86, [OUTFIT_REDHAIR] = 87, [OUTFIT_TEAL] = 88,
+        [OUTFIT_PURPLE] = 89, [OUTFIT_NONLA] = 90, [OUTFIT_SHAWL] = 91, [OUTFIT_SILK] = 92, [OUTFIT_NEWSBOY] = 93,
+        [OUTFIT_FURSCARF] = 94, [OUTFIT_BDAY] = 95, [OUTFIT_DEER] = 96, [OUTFIT_GRAD] = 97, [OUTFIT_WIZARD] = 98,
+        [OUTFIT_SHANGHAI] = 99, [OUTFIT_LIGHTS] = 100, [OUTFIT_SUNHAT] = 101, [OUTFIT_SNOWY] = 102,
+        [OUTFIT_AODAI] = 103, [OUTFIT_TET] = 104, [OUTFIT_BOWS] = 105, [OUTFIT_JADE] = 106, [OUTFIT_QIPAO] = 107,
+        [OUTFIT_HANFU] = 108, [OUTFIT_NHATBINH] = 109, [OUTFIT_THAI] = 110, [OUTFIT_SIAM] = 111, [OUTFIT_LACE] = 112,
+        [OUTFIT_NIGHT] = 113, [OUTFIT_WINGS] = 114, [OUTFIT_CROWN] = 115 };
     return outfit >= 0 && outfit < OUTFITS ? at[outfit] : LEVEL_MOST + 1;
 }
 
+int outfit_rarity(int outfit) {
+    const int level = outfit_level(outfit);
+    return level >= outfit_level(OUTFIT_AODAI) ? 3 : level >= outfit_level(OUTFIT_BROCADE) ? 2 : level >= outfit_level(OUTFIT_MINT) ? 1 : 0;
+}
+
 int outfit_new(int before, int now) {
-    for (int i = OUTFITS - 1; i > OUTFIT_NONE; i--)
-        if (outfit_level(i) > before && outfit_level(i) <= now) return i;
-    return OUTFIT_NONE;
+    int last = OUTFIT_NONE;
+    for (int i = OUTFIT_NONE + 1; i < OUTFITS; i++)
+        if (outfit_level(i) > before && outfit_level(i) <= now && outfit_level(i) > outfit_level(last)) last = i;
+    return last;
+}
+
+int outfit_next(int outfit, int by) {
+    int next = -1, end = OUTFIT_NONE;                        /* end: where it starts again */
+    for (int i = 0; i < OUTFITS; i++) {
+        const int far = (outfit_level(i) - outfit_level(outfit)) * by;
+        if (far > 0 && (next < 0 || far < (outfit_level(next) - outfit_level(outfit)) * by)) next = i;
+        if ((outfit_level(i) - outfit_level(end)) * by < 0) end = i;
+    }
+    return next < 0 ? end : next;
 }
 
 int level_now(const level_t *l) {
@@ -187,6 +229,10 @@ bool level_earn(level_t *l, unsigned points, uint16_t day) {
     l->today = (uint16_t)(l->today + points);
     if (was < LEVEL_MOST) l->points = (uint16_t)(l->points + points);
     return level_now(l) != was;
+}
+
+bool level_full(const level_t *l, uint16_t day) {
+    return level_now(l) < LEVEL_MOST && l->today >= LEVEL_A_DAY && (!day || day == l->day);
 }
 
 void level_from_days(level_t *l, const grow_t *g) {

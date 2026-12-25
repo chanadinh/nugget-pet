@@ -10,3 +10,11 @@
 *.mp3
 *.m4a
 *.flac
+
+# Your own photos and films stay on your computer too.
+/photos/
+/photos_unused/
+/films/
+/films_unused/
+/display/photos.c
+/display/photos.h

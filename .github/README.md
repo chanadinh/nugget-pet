@@ -27,6 +27,17 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ![Six of its screens: singing to the radio, playing, sleeping, the radio page, settings and the welcome](../apps/nuggetpet/pictures/screens.png)
 
+## New in version 0.10
+
+![Twelve of the 112 outfits, from pajamas at level 9 to a gold crown at level 115](../apps/nuggetpet/pictures/outfits.png)
+
+- **112 outfits** instead of 18: common, rare, very rare and legendary. [See them all](../apps/nuggetpet/docs/GUIDE.md#outfits). Look through them freely, then press **Wear** for the one you like.
+- **It counts your steps.** Walking earns points, and there's a daily goal and a week at a glance.
+- **More levels.** They now go to 120, and 200 points a day count instead of 100. It says so when the day's points are full.
+- **An album for your own photos and short films.** You add them when you build it, and they stay on your computer.
+
+![The steps page, the new Wear button, and the pet saying that today's points are full](../apps/nuggetpet/pictures/steps_wear_xp.png)
+
 ## New in version 0.9
 
 ![The four groups of settings: Pet, Sound, Extras and Device](../apps/nuggetpet/pictures/settings.png)
@@ -35,9 +46,7 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 
 ## New in version 0.8
 
-![Eighteen outfits, from a Santa hat at level 2 to a gold crown at level 40](../apps/nuggetpet/pictures/outfits.png)
-
-- **18 outfits to unlock** with levels, for both characters. Choose one under **Settings > Outfit**; the ones still locked are dark shapes.
+- **Outfits to unlock** with levels, for both characters. Choose one under **Settings > Outfit**; the ones still locked are dark shapes.
 - **Levels arrive with a show.** A star drops in with the new number, and when there's something new to wear, a present falls down, shakes and bursts open.
 
 ![A star with the new level, a present, and the pet in a new outfit](../apps/nuggetpet/pictures/level_up.gif)
@@ -96,6 +105,7 @@ It started as a handmade gift. This is the same firmware, without the recorded v
 - **Internet radio.** Thirty stations, from lofi and K-pop to Vietnamese ballads and Christmas songs. The pet sings, and the song name scrolls underneath.
 - **Its own Wi-Fi network and phone page.** Join it from a phone to care for the pet, send a note to its screen, pick a station or change the lights. No app and no account.
 - **Game Boy.** Load a game you own, and use the phone as the controller.
+- **Step counter.** Carry it on a walk and the pet earns points too.
 - **Alarm clock, voice recorder, talk-back game**, date and time, and the weather from the internet or an AcuRite wireless thermometer.
 - **Two characters, two languages** (English and Vietnamese), on the screen and on the phone page.
 
@@ -161,14 +171,15 @@ Join the network called **Nugget** and open `http://192.168.4.1`. For radio, pic
 | Characters, names, notes, words | `gen_art.py` | `python3 gen_art.py` |
 | The voice | put clips in `voice_clips/` | `python3 gen_voice.py` |
 | Radio stations | `STATIONS` in `module/gift/main.py` | `python3 module/load_gift.py` |
+| Photos and short films | put them in `photos/` and `films/` | `python3 gen_photos.py`, then build |
 | Songs for playing without Wi-Fi | your own files | `python3 load_songs.py songs_folder` |
 | The phone page | `module/gift/page.html` | `python3 module/load_gift.py` |
 
-No voice clips are included, so the pets chirp. The clips you add, and the code made from them, are git-ignored, so they stay on your computer. On a Mac, `gen_princess.py say` makes the princess a voice from the Mac's own voices, for yourself only. If you record a real person, ask them first.
+No photos or voice clips are included, so there is no album and the pets chirp. The clips you add, and the code made from them, are git-ignored, so they stay on your computer. On a Mac, `gen_princess.py say` makes the princess a voice from the Mac's own voices, for yourself only. If you record a real person, ask them first.
 
 ## Good to know
 
-- It's a hobby project, tried on one board. The newest parts have had the least use: levels and growing up, getting sick and dying, the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
+- It's a hobby project, tried on one board. The newest parts have had the least use: the step counter on real walks, levels and growing up, getting sick and dying, the learned battery, switching off when empty, the secret sentence, headphones, songs without Wi-Fi, switching between several Wi-Fi networks and some of the new stations haven't been proven in real use yet. The wireless thermometer part has only been tested with made-up signals. The radio has been listened to for minutes at a time, not days.
 - No games are included. Use only games you own.
 - The stations belong to their broadcasters, and their addresses can change.
 

@@ -14,7 +14,7 @@
 #define MAGIC            0x43444731u        /* "CDG1" */
 
 /* The alarm, `seen` (with its opposite) the life and the age came later and have their own checks, so older saves still load and older versions can read these. */
-typedef struct { uint32_t magic, seq; pet_t pet; uint32_t crc; alarm_t alarm; uint32_t alarm_crc; uint32_t seen, seen_not; life_t life; uint32_t life_crc; grow_t grow; uint32_t grow_crc; level_t level; uint32_t level_crc; } record_t;
+typedef struct { uint32_t magic, seq; pet_t pet; uint32_t crc; alarm_t alarm; uint32_t alarm_crc; uint32_t seen, seen_not; life_t life; uint32_t life_crc; grow_t grow; uint32_t grow_crc; level_t level; uint32_t level_crc; steps_t steps; uint32_t steps_crc; } record_t;
 _Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE, "record must fit one page");
 
 extern char __flash_binary_end;
@@ -30,6 +30,7 @@ static uint32_t record_crc(const record_t *r) {
 static uint32_t life_crc(const life_t *l) { return fwog_crc32((const uint8_t *)l, sizeof *l) ^ MAGIC; }
 static uint32_t grow_crc(const grow_t *g) { return fwog_crc32((const uint8_t *)g, sizeof *g) ^ MAGIC; }
 static uint32_t level_crc(const level_t *l) { return fwog_crc32((const uint8_t *)l, sizeof *l) ^ MAGIC; }
+static uint32_t steps_crc(const steps_t *s) { return fwog_crc32((const uint8_t *)s, sizeof *s) ^ MAGIC; }
 static uint32_t alarm_crc(const alarm_t *a) { return fwog_crc32((const uint8_t *)a, sizeof *a) ^ MAGIC; }
 
 static bool read_page(unsigned page, record_t *r) {
@@ -55,7 +56,7 @@ static int newest(record_t *best) {
     return found;
 }
 
-bool save_load(pet_t *out, alarm_t *alarm, uint32_t *seen, life_t *life, grow_t *grow, level_t *level) {
+bool save_load(pet_t *out, alarm_t *alarm, uint32_t *seen, life_t *life, grow_t *grow, level_t *level, steps_t *steps) {
     record_t r;
     if (newest(&r) < 0) return false;
     *out = r.pet;
@@ -63,11 +64,12 @@ bool save_load(pet_t *out, alarm_t *alarm, uint32_t *seen, life_t *life, grow_t 
     if (r.life_crc == life_crc(&r.life) && life_valid(&r.life)) *life = r.life;
     if (r.grow_crc == grow_crc(&r.grow)) *grow = r.grow;
     if (r.level_crc == level_crc(&r.level)) *level = r.level; else level_from_days(level, grow);
+    if (r.steps_crc == steps_crc(&r.steps) && steps_valid(&r.steps)) *steps = r.steps;
     *seen = r.seen_not == ~r.seen ? r.seen : 0;
     return true;
 }
 
-bool save_store(const pet_t *p, const alarm_t *alarm, uint32_t seen, const life_t *life, const grow_t *grow, const level_t *level) {
+bool save_store(const pet_t *p, const alarm_t *alarm, uint32_t seen, const life_t *life, const grow_t *grow, const level_t *level, const steps_t *steps) {
     static union { record_t r; uint8_t bytes[FLASH_PAGE_SIZE]; } page;   /* must be in RAM */
     if ((uintptr_t)&__flash_binary_end > XIP_BASE + SAVE_OFFSET) return false;
 
@@ -92,6 +94,8 @@ bool save_store(const pet_t *p, const alarm_t *alarm, uint32_t seen, const life_
     page.r.grow_crc = grow_crc(grow);
     page.r.level = *level;
     page.r.level_crc = level_crc(level);
+    page.r.steps = *steps;
+    page.r.steps_crc = steps_crc(steps);
     page.r.seen = seen;
     page.r.seen_not = ~seen;
 
